@@ -1,0 +1,38 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Copilot cache
+.copilot/cache/
+
+# OS
+.DS_Store
+
+# Environment
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+logs/
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Docker overrides
+docker-compose.override.yml
+
+# Playwright
+playwright-report/
+
+# Others
+coverage/
+.tmp/
+.cache/

@@ -1,0 +1,4 @@
+URL: https://www.zabbix.com/documentation/current/en/devel/modules
+Fetch-Date: 2026-05-22T13:46:26+02:00
+Digest-SHA256: 7c2f8caf4bd9f625c0269b4dccba0acbea16c2209e2e43dfceb970cbdbe6fb23
+Raw-file: .copilot/cache/zabbix_devel_modules.raw.md
