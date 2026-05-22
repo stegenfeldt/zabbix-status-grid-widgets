@@ -31,7 +31,7 @@ This file gives guidance to future Copilot (and similar AI assistants) sessions 
   - src/, main.go, cmd/ → Go service or CLI
   - pyproject.toml, src/, app.py → Python package or app
   - Cargo.toml, src/ → Rust crate
-  - Dockerfile, docker-compose.yml → containerized service
+  - Container files (Dockerfile, docker-compose.yml, podman-compose.yml) → containerized service. Organization standard: prefer podman/podman-compose.
   - README.md often contains the single-source summary — read it first
   - .github/workflows/* shows CI targets and test matrix for supported runtimes
 
@@ -87,6 +87,7 @@ Operational rules
 - On first run, agent should fetch Zabbix dev docs, generate docs/zabbix-developer-guide.md (concise, linkable sections), and save source metadata.
 - Agents must suggest installing missing skills with exact install command or link. Example output: "Skill missing: /grill-me. Suggest: install via <install-instruction>".
 - Agents must prefer repo-local scripts and CI workflows for build/test/lint commands.
+- Prefer podman/podman-compose for local dev. Makefile attempts podman-compose first, falls back to docker-compose.
 - When making changes, propose branch name, commit, and PR message; follow CONTRIBUTING.md where present.
 
 Maintenance

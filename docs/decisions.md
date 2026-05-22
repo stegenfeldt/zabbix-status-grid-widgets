@@ -6,3 +6,4 @@
 
 Add future entries with date, actor, short summary, rationale.
 - 2026-05-22: Added local dev container management for Zabbix using docker-compose. Files: docker-compose.yml, Makefile, docs/dev-container.md. Default MCP/CI target: http://localhost:8080. — actor: copilot
+- 2026-05-22: Organization standard uses podman. Updated Makefile to prefer podman-compose when available and docs/dev-container.md with podman instructions. — actor: copilot
