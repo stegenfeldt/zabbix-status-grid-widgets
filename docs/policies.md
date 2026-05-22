@@ -1,6 +1,6 @@
 # Agent policies — compact
 
-- Default mode: caveman full. Toggle `/caveman lite|full|ultra` or `stop caveman`.
-- Check skills: `/handoff`, `/grill-me`, `/grill-with-docs`. Suggest install if missing.
-- Cache fetched docs: .copilot/cache/. Condensed: docs/*.md. Metadata: docs/*-source.txt.
-- Persist decisions: docs/decisions.md. Policies: docs/policies.md.
+- Default mode: caveman full.
+- Required skills: caveman, handoff, grill-me, grill-with-docs.
+- Cache: .copilot/cache/. Condensed docs: docs/*.md.
+- Persist decisions: docs/decisions.md. ADRs: adr/*.md.
