@@ -18,6 +18,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 		$limit = max(1, min(999999, (int) ($fields['max_hosts']
 			?? CSettingsHelper::get(CSettingsHelper::SEARCH_LIMIT))));
 		$mode = (int) ($fields['mode'] ?? WidgetForm::MODE_PROBLEMS);
+		$click_action = (int) $fields['click_action'];
 		$group_keys = array_fill_keys(array_filter(
 			array_map('trim', explode(',', (string) ($fields['tag_keys'] ?? ''))),
 			static fn($key) => $key !== ''
@@ -35,7 +36,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'duplicate_hosts' => !empty($fields['duplicate_hosts']),
 			'show_counts' => !empty($fields['show_counts']),
 			'show_legend' => !array_key_exists('show_legend', $fields) || !empty($fields['show_legend']),
-			'open_problems' => !array_key_exists('open_problems', $fields) || !empty($fields['open_problems']),
+			'click_action' => $click_action,
 			'ok_color' => (string) ($fields['ok_color'] ?? '9CCC65'),
 			'patterns' => !array_key_exists('patterns', $fields) || !empty($fields['patterns']),
 			'shape' => (int) ($fields['shape'] ?? 0),
@@ -106,7 +107,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 
 		$related = [];
 		$problems = [];
-		if ($mode === WidgetForm::MODE_PROBLEMS && $items) {
+		if (($mode === WidgetForm::MODE_PROBLEMS || $click_action === WidgetForm::CLICK_PROBLEMS) && $items) {
 			$triggers = API::Trigger()->get([
 				'output' => ['triggerid'],
 				'itemids' => array_keys($items),
@@ -123,7 +124,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 					}
 				}
 			}
-			$active = $triggers ? API::Problem()->get([
+			$active = $mode === WidgetForm::MODE_PROBLEMS && $triggers ? API::Problem()->get([
 				'output' => ['objectid', 'name', 'severity'],
 				'objectids' => array_keys($triggers),
 				'evaltype' => $settings['problem_tags_evaltype'],

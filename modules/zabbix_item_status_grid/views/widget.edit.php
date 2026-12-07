@@ -22,7 +22,7 @@
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['duplicate_hosts']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['show_counts']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['show_legend']))
-	->addField(new CWidgetFieldCheckBoxView($data['fields']['open_problems']))
+	->addField(new CWidgetFieldRadioButtonListView($data['fields']['click_action']))
 	->addFieldset(
 		(new CWidgetFormFieldsetCollapsibleView(_('Advanced configuration')))
 			->addField((new CWidgetFieldTextAreaView($data['fields']['hover_text']))

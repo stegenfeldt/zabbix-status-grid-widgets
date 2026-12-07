@@ -83,10 +83,10 @@ class CWidgetZabbixItemStatusGrid extends CWidgetZabbixStatusGrid {
 	}
 
 	_navigationUrl(itemids, settings) {
-		if (settings.open_problems === false) {
+		if (settings.click_action === 2) {
 			return null;
 		}
-		if (settings.mode === 1) {
+		if (settings.click_action === 1) {
 			if (!settings.can_open_history) {
 				return null;
 			}

@@ -440,7 +440,7 @@ test('trigger renderer loads independently of the Host module', async () => {
 });
 
 test('item problem mode shows unknowns, links related triggers and publishes item and host', async () => {
-	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.js')});
+	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.v2.js')});
 	const items = [
 		{id: '101', name: 'one: CPU', hostids: ['11'], triggerids: ['201', '202'], status: 'problem',
 			severity: 4, rank: 6, problem: 'CPU high', details: 'Value: 90 (1m ago)', tags: [{tag: 'scope', value: 'prod'}]},
@@ -453,7 +453,7 @@ test('item problem mode shows unknowns, links related triggers and publishes ite
 		widget._body = document.querySelector('.widget-body');
 		widget._lastResponse = {hosts: items, settings};
 		widget._render(widget._lastResponse);
-	}, {settings: {...settings, mode: 0, tag_keys: 'scope', show_counts: true,
+	}, {settings: {...settings, mode: 0, click_action: 0, tag_keys: 'scope', show_counts: true,
 		problem_tags: [{tag: 'scope', operator: 1, value: 'availability'}]}, items});
 	const problem = page.locator('.sg-indicator[data-itemid="101"]');
 	const unknown = page.locator('.sg-indicator[data-itemid="102"]');
@@ -475,7 +475,7 @@ test('item problem mode shows unknowns, links related triggers and publishes ite
 });
 
 test('item threshold mode colors values, marks unknown and links to item history', async () => {
-	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.js')});
+	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.v2.js')});
 	const items = [
 		{id: '101', name: 'one: CPU', hostids: ['11'], triggerids: [], status: 'threshold',
 			severity: null, rank: 3, color: '#AABBCC', threshold_label: '80', details: 'Value: 90 (1m ago)',
@@ -489,7 +489,7 @@ test('item threshold mode colors values, marks unknown and links to item history
 		widget._body = document.querySelector('.widget-body');
 		widget._lastResponse = {hosts: items, settings};
 		widget._render(widget._lastResponse);
-	}, {settings: {...settings, mode: 1, tag_keys: 'scope', can_open_history: true,
+	}, {settings: {...settings, mode: 1, click_action: 1, tag_keys: 'scope', can_open_history: true,
 		thresholds: [{threshold: '80', color: 'AABBCC'}]}, items});
 	const item = page.locator('.sg-indicator[data-itemid="101"]');
 	assert.equal(await item.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(170, 187, 204)');
@@ -511,13 +511,45 @@ test('item threshold mode colors values, marks unknown and links to item history
 	assert.equal(await page.locator('a.sg-indicator').count(), 0);
 });
 
+test('item click actions work independently of color mode', async () => {
+	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.v2.js')});
+	const items = [{id: '101', name: 'one: CPU', hostids: ['11'], triggerids: ['201'],
+		status: 'threshold', rank: 2, color: '#AABBCC', threshold_label: '80',
+		details: 'Value: 90', tags: [{tag: 'scope', value: 'prod'}]}];
+	await page.evaluate(({settings, items}) => {
+		window.widget = new CWidgetZabbixItemStatusGrid();
+		widget.onInitialize();
+		widget._body = document.querySelector('.widget-body');
+		widget._lastResponse = {hosts: items, settings};
+		widget._render(widget._lastResponse);
+	}, {settings: {...settings, mode: 1, click_action: 0, tag_keys: 'scope',
+		can_open_history: true, thresholds: [{threshold: '80', color: 'AABBCC'}]}, items});
+	const indicator = page.locator('.sg-indicator');
+	assert.deepEqual(new URL(await indicator.getAttribute('href')).searchParams.getAll('triggerids[]'), ['201']);
+	await page.evaluate(() => {
+		widget._lastResponse.settings.mode = 0;
+		widget._lastResponse.settings.click_action = 1;
+		widget._render(widget._lastResponse);
+	});
+	assert.equal(new URL(await indicator.getAttribute('href')).pathname, '/history.php');
+	await page.evaluate(() => {
+		widget._lastResponse.settings.click_action = 2;
+		widget._render(widget._lastResponse);
+	});
+	assert.equal(await indicator.evaluate((element) => element.tagName), 'BUTTON');
+	assert.equal(await page.locator('.sg-group-link').count(), 0);
+	await indicator.click();
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)),
+		{_hostid: ['11'], _hostids: ['11'], _itemid: ['101'], _itemids: ['101']});
+});
+
 test('item renderer loads independently of the Host module', async () => {
 	await page.goto('http://widget.test/dashboard');
 	await page.addScriptTag({content: `
 		window.CWidget = class {};
 		window.t = (value) => value;
 	`});
-	for (const file of ['status-grid-model.js', 'class.widget.js', 'class.item.js']) {
+	for (const file of ['status-grid-model.js', 'class.widget.js', 'class.item.v2.js']) {
 		await page.addScriptTag({path: path.join(itemModulePath, 'assets/js', file)});
 	}
 	assert.equal(await page.evaluate(() => new CWidgetZabbixItemStatusGrid()._labels().root), 'Items');

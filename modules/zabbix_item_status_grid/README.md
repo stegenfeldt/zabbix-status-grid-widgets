@@ -29,11 +29,16 @@ use a hatched marker. Group markers show the highest-ranked displayed item:
 problems or thresholds take precedence over unknown, which takes precedence
 over OK or the base color.
 
-Click an indicator or card to open filtered Problems in related-problems mode,
-or item history in threshold mode. Problems links require related triggers; no
-related triggers means selection only. Disable **Open details when clicked**
-to select without navigating. Large card links can exceed URL-length limits.
-Selection publishes the item and its host as dashboard data sources.
+Choose **On click** to open filtered Problems, open item History, or Select only.
+This choice is independent of the coloring mode. Problems links use the related
+trigger and problem tag filters and require related triggers; without them,
+clicking an indicator only selects it. Large card links can exceed URL-length
+limits. Indicator selection publishes the item and its host as dashboard data
+sources.
+
+Existing widgets retain their navigation behavior: disabled navigation becomes
+Select only; otherwise related-problem widgets open Problems and threshold
+widgets open History.
 
 The indicator limit defaults to Zabbix's GUI search and filter limit. The widget
 warns when this source limit truncates results. Size defaults to 24 pixels and

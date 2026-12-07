@@ -6,6 +6,11 @@ Notable changes are recorded here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- Let Item grid clicks open Problems, open History, or select without navigation,
+  independently of the coloring mode.
+
 ## 1.0.0-rc.3 - 2026-12-07
 
 ### Added

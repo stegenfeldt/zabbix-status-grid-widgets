@@ -14,4 +14,5 @@ identifies the changed part, not a rejection of the entire decision.
 | [0006](0006-external-development-environment.md) | Use an existing development instance | Accepted |
 | [0007](0007-indicator-limit-default.md) | Default indicator limit to the GUI setting | Accepted |
 | [0008](0008-widget-suite-packaging.md) | Package separate widget modules as one suite | Accepted; extended by [0009](0009-item-status-semantics.md) |
-| [0009](0009-item-status-semantics.md) | Item status and threshold semantics | Accepted |
+| [0009](0009-item-status-semantics.md) | Item status and threshold semantics | Accepted; navigation superseded by [0010](0010-item-click-action.md) |
+| [0010](0010-item-click-action.md) | Item click action | Accepted |

@@ -18,6 +18,20 @@ use Zabbix\Widgets\Fields\CWidgetFieldThresholds;
 class WidgetForm extends CWidgetForm {
 	public const MODE_PROBLEMS = 0;
 	public const MODE_THRESHOLDS = 1;
+	public const CLICK_PROBLEMS = 0;
+	public const CLICK_HISTORY = 1;
+	public const CLICK_SELECT = 2;
+
+	protected function normalizeValues(array $values): array {
+		if (!array_key_exists('click_action', $values)) {
+			$values['click_action'] = array_key_exists('open_problems', $values) && !$values['open_problems']
+				? self::CLICK_SELECT
+				: ((int) ($values['mode'] ?? self::MODE_PROBLEMS) === self::MODE_THRESHOLDS
+					? self::CLICK_HISTORY : self::CLICK_PROBLEMS);
+		}
+
+		return $values;
+	}
 
 	public function addFields(): self {
 		return $this
@@ -52,7 +66,11 @@ class WidgetForm extends CWidgetForm {
 			->addField((new CWidgetFieldCheckBox('duplicate_hosts', _('Show items in every matching tag value')))->setDefault(0))
 			->addField((new CWidgetFieldCheckBox('show_counts', _('Show item counts')))->setDefault(0))
 			->addField((new CWidgetFieldCheckBox('show_legend', _('Show legend')))->setDefault(1))
-			->addField((new CWidgetFieldCheckBox('open_problems', _('Open details when clicked')))->setDefault(1))
+			->addField(new CWidgetFieldRadioButtonList('click_action', _('On click'), [
+				self::CLICK_PROBLEMS => _('Problems'),
+				self::CLICK_HISTORY => _('History'),
+				self::CLICK_SELECT => _('Select only')
+			]))
 			->addField((new CWidgetFieldTextArea('hover_text', _('Hover text')))->setDefault('{HOST.NAME}: {ITEM.NAME}'))
 			->addField((new CWidgetFieldColor('ok_color', _('OK / base color')))->allowInherited()->setDefault('9CCC65'))
 			->addField((new CWidgetFieldCheckBox('patterns', _('Use pattern overlays')))->setDefault(1))

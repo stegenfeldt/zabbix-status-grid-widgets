@@ -95,10 +95,17 @@ test('Item grid filters, related problems and thresholds', {
 		];
 		const cases = [
 			['Problems', []],
+			['Problems to history', [{type: 0, name: 'click_action', value: 1}]],
+			['Legacy select', [{type: 0, name: 'open_problems', value: 0}]],
 			['Problem filter', tagFields('problem_tags', 'grid-level', 'low')],
 			['Trigger filter', tagFields('trigger_tags', 'grid-level', 'high')],
 			['No problems', tagFields('problem_tags', 'grid-level', 'missing')],
 			['Thresholds', thresholds],
+			['Thresholds to problems', [...thresholds, {type: 0, name: 'click_action', value: 0},
+				...tagFields('trigger_tags', 'grid-level', 'high'),
+				...tagFields('problem_tags', 'grid-level', 'low')]],
+			['Thresholds select', [...thresholds, {type: 0, name: 'click_action', value: 2}]],
+			['Legacy threshold select', [...thresholds, {type: 0, name: 'open_problems', value: 0}]],
 			['Empty thresholds', [{type: 0, name: 'mode', value: 1}]],
 			['Interpolation', [...thresholds, {type: 0, name: 'interpolation', value: 1}]],
 			['Limit', [{type: 0, name: 'max_hosts', value: 2}]],
@@ -117,7 +124,7 @@ test('Item grid filters, related problems and thresholds', {
 		];
 		const widgets = cases.map(([name, fields], index) => ({
 			type: 'zabbix_item_status_grid', name, x: (index % 3) * 24,
-			y: Math.floor(index / 3) * 10, width: 24, height: 10,
+			y: Math.floor(index / 3) * 7, width: 24, height: 7,
 			fields: [{type: 1, name: 'item_name', value: `${prefix} *`}, ...fields]
 		}));
 		for (const [type, name] of [
@@ -125,8 +132,8 @@ test('Item grid filters, related problems and thresholds', {
 			['zabbix_trigger_status_grid', 'Trigger grid']
 		]) {
 			const index = widgets.length;
-			widgets.push({type, name, x: (index % 3) * 24, y: Math.floor(index / 3) * 10,
-				width: 24, height: 10, fields: [{type: 0, name: 'max_hosts', value: 2}]});
+			widgets.push({type, name, x: (index % 3) * 24, y: Math.floor(index / 3) * 7,
+				width: 24, height: 7, fields: [{type: 0, name: 'max_hosts', value: 2}]});
 		}
 		const dashboard = await api('dashboard.create', {
 			name: `Temporary item grid test ${suffix}`, pages: [{widgets}]
@@ -159,6 +166,11 @@ test('Item grid filters, related problems and thresholds', {
 		};
 		assert.equal(item('Problems', 2).severity, 4);
 		assert.equal(item('Problems', 2).status, 'problem');
+		assert.equal(responses.get('Problems').settings.click_action, 0);
+		assert.equal(responses.get('Thresholds').settings.click_action, 1);
+		assert.equal(responses.get('Legacy select').settings.click_action, 2);
+		assert.equal(responses.get('Legacy threshold select').settings.click_action, 2);
+		assert.deepEqual(item('Thresholds to problems', 2).triggerids, [triggerIds[1]]);
 		assert.equal(item('Problem filter', 2).severity, 2);
 		assert.equal(item('Trigger filter', 2).severity, 4);
 		assert.deepEqual(item('Trigger filter', 2).triggerids, [triggerIds[1]]);
@@ -191,6 +203,15 @@ test('Item grid filters, related problems and thresholds', {
 
 		const widget = (name) => page.locator('.dashboard-grid-widget')
 			.filter({has: page.getByText(name, {exact: true})});
+		const itemIndicator = (name) => widget(name).locator(`.sg-indicator[data-itemid="${ids[2]}"]`);
+		assert.equal(new URL(await itemIndicator('Problems to history').getAttribute('href')).pathname,
+			'/history.php');
+		const problemsUrl = new URL(await itemIndicator('Thresholds to problems').getAttribute('href'));
+		assert.deepEqual(problemsUrl.searchParams.getAll('triggerids[]'), [triggerIds[1]]);
+		assert.equal(problemsUrl.searchParams.get('tags[0][value]'), 'low');
+		assert.equal(await widget('Thresholds to problems').locator(`.sg-indicator[data-itemid="${ids[0]}"]`)
+			.evaluate((element) => element.tagName), 'BUTTON');
+		assert.equal(await itemIndicator('Thresholds select').evaluate((element) => element.tagName), 'BUTTON');
 		const link = widget('Grouping').locator('.sg-group-label');
 		await link.waitFor();
 		const url = new URL(await link.getAttribute('href'));
@@ -204,12 +225,15 @@ test('Item grid filters, related problems and thresholds', {
 		await page.getByRole('button', {name: 'Edit dashboard'}).click();
 		await widget('Thresholds').getByRole('button', {name: 'Edit widget settings'}).click();
 		assert.equal(await page.getByLabel('Item name pattern').inputValue(), `${prefix} *`);
+		assert.equal(await page.getByLabel('History', {exact: true}).isChecked(), true);
+		await page.getByLabel('Problems', {exact: true}).check();
 		await page.getByLabel('Item name pattern').fill(`${prefix} between`);
 		const updatedResponse = page.waitForResponse((response) =>
 			response.url().includes('widget.zabbix_item_status_grid.view'));
 		await page.getByRole('dialog').getByRole('button', {name: 'Apply'}).click();
 		const updated = await (await updatedResponse).json();
 		assert.equal(updated.name, 'Thresholds');
+		assert.equal(updated.settings.click_action, 0);
 		assert.deepEqual(updated.hosts.map((entry) => entry.id), [ids[2]]);
 		await page.getByRole('button', {name: 'Save changes'}).click();
 		await page.getByRole('button', {name: 'Edit dashboard'}).waitFor();
@@ -218,6 +242,8 @@ test('Item grid filters, related problems and thresholds', {
 		await savedIndicators.first().waitFor();
 		assert.equal(await savedIndicators.count(), 1);
 		assert.equal(await savedIndicators.first().getAttribute('data-itemid'), ids[2]);
+		assert.deepEqual(new URL(await savedIndicators.first().getAttribute('href'))
+			.searchParams.getAll('triggerids[]').sort(), [...triggerIds].sort());
 	}
 	finally {
 		try {

@@ -25,6 +25,6 @@
   },
   "assets": {
     "css": ["widget.css"],
-    "js": ["status-grid-model.js", "class.widget.js", "class.item.js"]
+    "js": ["status-grid-model.js", "class.widget.js", "class.item.v2.js"]
   }
 }

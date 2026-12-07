@@ -20,7 +20,7 @@ class Widget extends CWidget {
 				'Disaster' => _('Disaster'),
 				'OK / No alerts' => _('OK / No alerts')
 			],
-			'class.item.js' => [
+			'class.item.v2.js' => [
 				'No monitored items are available.' => _('No monitored items are available.'),
 				'No items match the selected tag keys.' => _('No items match the selected tag keys.'),
 				'The source item list was capped; some items are not shown.' =>
