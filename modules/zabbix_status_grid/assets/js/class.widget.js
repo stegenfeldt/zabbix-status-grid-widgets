@@ -2,6 +2,7 @@ class CWidgetZabbixStatusGrid extends CWidget {
 	onInitialize() {
 		super.onInitialize();
 		this._lastResponse = null;
+		this._selectedHostId = null;
 	}
 
 	setContents(response) {
@@ -13,6 +14,12 @@ class CWidgetZabbixStatusGrid extends CWidget {
 	onResize() {
 		super.onResize();
 		if (this._lastResponse !== null) {
+			this._render(this._lastResponse);
+		}
+	}
+
+	onReferredUpdate() {
+		if (this._lastResponse !== null && this._selectedHostId === null) {
 			this._render(this._lastResponse);
 		}
 	}
@@ -31,6 +38,15 @@ class CWidgetZabbixStatusGrid extends CWidget {
 			duplicateHosts: settings.duplicate_hosts
 		});
 		const limited = model.limitTree(tree, settings.max_hosts ?? 2000);
+		const visibleHosts = model.countUniqueHosts(limited.tree);
+		if (this._selectedHostId !== null && !visibleHosts.has(this._selectedHostId)) {
+			this._selectedHostId = null;
+			this._broadcastHost(null);
+		}
+		if (this._selectedHostId === null && this.isReferred() && visibleHosts.size > 0) {
+			this._selectedHostId = visibleHosts.values().next().value;
+			this._broadcastHost(this._selectedHostId);
+		}
 		const content = document.createElement('div');
 		content.className = 'sg-content';
 		const maxColumns = Math.max(1, Math.min(
@@ -133,11 +149,24 @@ class CWidgetZabbixStatusGrid extends CWidget {
 			}
 			heading.appendChild(status);
 
-			const labelElement = document.createElement('span');
+			const canNavigate = !isRoot && settings.can_open_problems && settings.open_problems !== false;
+			const labelElement = document.createElement(canNavigate ? 'a' : 'span');
 			labelElement.className = 'sg-group-label';
 			labelElement.textContent = !isRoot && settings.show_tag_names
 				? `${node.key}: ${label}`
 				: label;
+			if (canNavigate) {
+				labelElement.classList.add('sg-group-link');
+				labelElement.href = this._problemsUrl([...ZabbixStatusGridModel.countUniqueHosts(node)], settings);
+				labelElement.target = '_blank';
+				labelElement.rel = 'noopener noreferrer';
+				section.classList.add('sg-group-clickable');
+				section.addEventListener('click', (event) => {
+					if (event.target.closest('.sg-group') === section && !event.target.closest('a, button')) {
+						labelElement.click();
+					}
+				});
+			}
 			heading.appendChild(labelElement);
 		}
 
@@ -182,7 +211,6 @@ class CWidgetZabbixStatusGrid extends CWidget {
 	_renderHostList(hosts, settings) {
 		const list = document.createElement('div');
 		list.className = 'sg-host-list';
-		list.setAttribute('role', 'list');
 
 		if (hosts.length > 80) {
 			list.classList.add('sg-host-list-virtual');
@@ -243,8 +271,8 @@ class CWidgetZabbixStatusGrid extends CWidget {
 	}
 
 	_renderIndicator(host, settings) {
-		const canOpenProblems = Boolean(settings.can_open_problems);
-		const indicator = document.createElement(canOpenProblems ? 'a' : 'span');
+		const canOpenProblems = Boolean(settings.can_open_problems) && settings.open_problems !== false;
+		const indicator = document.createElement(canOpenProblems ? 'a' : 'button');
 		const severity = host.severity === null || host.severity === undefined
 			? null
 			: Number(host.severity);
@@ -253,6 +281,7 @@ class CWidgetZabbixStatusGrid extends CWidget {
 
 		indicator.className = `sg-indicator ${severity === null ? 'sg-severity-ok' : `sg-severity-${severity}`}`;
 		indicator.dataset.severity = severity === null ? 'ok' : String(severity);
+		indicator.dataset.hostid = host.id;
 		if (settings.patterns && severity !== null) {
 			indicator.classList.add('sg-pattern');
 		}
@@ -263,27 +292,69 @@ class CWidgetZabbixStatusGrid extends CWidget {
 		indicator.style.setProperty('--sg-size', `${Number(settings.size) || 14}px`);
 		indicator.title = `${host.name}: ${label}${description}`;
 		indicator.setAttribute('aria-label', indicator.title);
-		indicator.setAttribute('role', 'listitem');
+		this._updateIndicatorSelection(indicator);
+		indicator.addEventListener('click', () => {
+			this._selectHost(String(host.id));
+		});
 
 		if (canOpenProblems) {
-			const url = new URL('zabbix.php', window.location.href);
-			url.searchParams.set('action', 'problem.view');
-			url.searchParams.set('filter_set', '1');
-			url.searchParams.set('show', String(settings.problem_view_show));
-			url.searchParams.set('show_suppressed', '1');
-			url.searchParams.set('show_symptoms', '1');
-			url.searchParams.set('hostids[]', host.id);
-			url.searchParams.set('evaltype', String(settings.problem_tags_evaltype));
-			for (const [index, tag] of (settings.problem_tags ?? []).entries()) {
-				for (const field of ['tag', 'operator', 'value']) {
-					url.searchParams.set(`tags[${index}][${field}]`, String(tag[field]));
-				}
-			}
-			indicator.href = url.toString();
+			indicator.href = this._problemsUrl([host.id], settings);
 			indicator.target = '_blank';
 			indicator.rel = 'noopener noreferrer';
 		}
+		else {
+			indicator.type = 'button';
+		}
 
 		return indicator;
+	}
+
+	_problemsUrl(hostids, settings) {
+		const url = new URL('zabbix.php', window.location.href);
+		url.searchParams.set('action', 'problem.view');
+		url.searchParams.set('filter_set', '1');
+		url.searchParams.set('show', String(settings.problem_view_show));
+		url.searchParams.set('show_suppressed', '1');
+		url.searchParams.set('show_symptoms', '1');
+		for (const hostid of hostids) {
+			url.searchParams.append('hostids[]', hostid);
+		}
+		url.searchParams.set('evaltype', String(settings.problem_tags_evaltype));
+		for (const [index, tag] of (settings.problem_tags ?? []).entries()) {
+			for (const field of ['tag', 'operator', 'value']) {
+				url.searchParams.set(`tags[${index}][${field}]`, String(tag[field]));
+			}
+		}
+		return url.toString();
+	}
+
+	_selectHost(hostid) {
+		this._selectedHostId = hostid;
+		for (const indicator of this._body.querySelectorAll('.sg-indicator')) {
+			this._updateIndicatorSelection(indicator);
+		}
+		this._broadcastHost(hostid);
+	}
+
+	_updateIndicatorSelection(indicator) {
+		const selected = indicator.dataset.hostid === this._selectedHostId;
+		indicator.classList.toggle('sg-selected', selected);
+		if (indicator.tagName === 'BUTTON') {
+			indicator.setAttribute('aria-pressed', String(selected));
+		}
+		else if (selected) {
+			indicator.setAttribute('aria-current', 'true');
+		}
+		else {
+			indicator.removeAttribute('aria-current');
+		}
+	}
+
+	_broadcastHost(hostid) {
+		const value = hostid === null ? [] : [hostid];
+		this.broadcast({
+			[CWidgetsData.DATA_TYPE_HOST_ID]: value,
+			[CWidgetsData.DATA_TYPE_HOST_IDS]: value
+		});
 	}
 }

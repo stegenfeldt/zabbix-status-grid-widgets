@@ -15,7 +15,11 @@
     },
     "form_class": "WidgetForm",
     "js_class": "CWidgetZabbixStatusGrid",
-    "refresh_rate": 60
+    "refresh_rate": 60,
+    "out": [
+      {"type": "_hostid"},
+      {"type": "_hostids"}
+    ]
   },
   "actions": {
     "widget.zabbix_status_grid.view": {

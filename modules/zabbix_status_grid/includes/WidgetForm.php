@@ -48,6 +48,10 @@ class WidgetForm extends CWidgetForm {
 					->setDefault(0)
 			)
 			->addField(
+				(new CWidgetFieldCheckBox('open_problems', _('Open Problems when clicked')))
+					->setDefault(1)
+			)
+			->addField(
 				(new CWidgetFieldCheckBox('patterns', _('Use pattern overlays')))
 					->setDefault(1)
 			)

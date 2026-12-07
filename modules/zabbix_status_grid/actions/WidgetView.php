@@ -22,6 +22,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'show_unspecified' => !empty($fields['show_unspecified']),
 			'duplicate_hosts' => !empty($fields['duplicate_hosts']),
 			'show_counts' => !empty($fields['show_counts']),
+			'open_problems' => !array_key_exists('open_problems', $fields) || !empty($fields['open_problems']),
 			'patterns' => !array_key_exists('patterns', $fields) || !empty($fields['patterns']),
 			'shape' => (int) ($fields['shape'] ?? 0),
 			'size' => max(8, min(28, (int) ($fields['size'] ?? 14))),

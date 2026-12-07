@@ -4,6 +4,7 @@ const path = require('node:path');
 const {chromium} = require('playwright');
 
 const modulePath = path.join(__dirname, '../modules/zabbix_status_grid');
+const manifest = require('../modules/zabbix_status_grid/manifest.json');
 let browser;
 let page;
 
@@ -24,7 +25,8 @@ const settings = {
 	can_open_problems: true,
 	problem_view_show: 3,
 	problem_tags_evaltype: 0,
-	problem_tags: []
+	problem_tags: [],
+	open_problems: true
 };
 
 test.before(async () => {
@@ -33,13 +35,25 @@ test.before(async () => {
 
 test.beforeEach(async () => {
 	page = await browser.newPage({viewport: {width: 1600, height: 900}});
-	await page.route('http://widget.test/**', (route) => route.fulfill({
+	await page.context().route('http://widget.test/**', (route) => route.fulfill({
 		contentType: 'text/html',
 		body: '<div class="widget-body" style="width: 1200px"><div class="sg-root"></div></div>'
 	}));
 	await page.goto('http://widget.test/dashboard');
+	await page.addStyleTag({content: 'button { min-width: 24px; }'});
 	await page.addStyleTag({path: path.join(modulePath, 'assets/css/widget.css')});
-	await page.addScriptTag({content: 'window.CWidget = class {}; window.t = (value) => value;'});
+	await page.addScriptTag({content: `
+		window.broadcasts = [];
+		window.referred = false;
+		window.CWidgetsData = {DATA_TYPE_HOST_ID: '_hostid', DATA_TYPE_HOST_IDS: '_hostids'};
+		window.CWidget = class {
+			onInitialize() {}
+			onResize() {}
+			isReferred() { return window.referred; }
+			broadcast(data) { window.broadcasts.push(data); }
+		};
+		window.t = (value) => value;
+	`});
 	await page.addScriptTag({path: path.join(modulePath, 'assets/js/status-grid-model.js')});
 	await page.addScriptTag({path: path.join(modulePath, 'assets/js/class.widget.js')});
 });
@@ -55,8 +69,11 @@ test.after(async () => {
 async function render(overrides = {}, selectedHosts = hosts) {
 	await page.evaluate(({settings, hosts}) => {
 		const widget = new CWidgetZabbixStatusGrid();
+		widget.onInitialize();
 		widget._body = document.querySelector('.widget-body');
-		widget._render({settings, hosts});
+		widget._lastResponse = {settings, hosts};
+		window.widget = widget;
+		widget._render(widget._lastResponse);
 	}, {settings: {...settings, ...overrides}, hosts: selectedHosts});
 }
 
@@ -113,5 +130,98 @@ test('links to host-filtered active problems with the configured tag filter', as
 
 	await render({can_open_problems: false});
 	assert.equal(await page.locator('a.sg-indicator').count(), 0);
-	assert.equal(await page.locator('span.sg-indicator').count(), 2);
+	assert.equal(await page.locator('button.sg-indicator').count(), 2);
+	await page.locator('button.sg-indicator').first().click();
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['1'], _hostids: ['1']});
+});
+
+test('cards link to their displayed hosts with the configured problem tags', async () => {
+	const selectedHosts = [...hosts, {
+		id: '3', name: 'three', severity: null, tags: [
+			{tag: 'sim-dc', value: '1'}, {tag: 'role', value: 'db'}
+		]
+	}];
+	await render({problem_tags: [{tag: 'scope', operator: 1, value: 'availability'}]}, selectedHosts);
+	const group = page.locator('.sg-group[data-level="0"]').first();
+	const groupUrl = new URL(await group.locator(':scope > .sg-group-heading .sg-group-link').getAttribute('href'));
+	assert.deepEqual(groupUrl.searchParams.getAll('hostids[]').sort(), ['1', '3']);
+	assert.equal(groupUrl.searchParams.get('tags[0][value]'), 'availability');
+
+	const child = group.locator('.sg-group[data-level="1"]').first();
+	const childUrl = new URL(await child.locator(':scope > .sg-group-heading .sg-group-link').getAttribute('href'));
+	assert.deepEqual(childUrl.searchParams.getAll('hostids[]'), ['3']);
+	const popupPromise = page.waitForEvent('popup');
+	await child.click({position: {x: 2, y: 2}});
+	const popup = await popupPromise;
+	await popup.waitForLoadState();
+	assert.deepEqual(new URL(popup.url()).searchParams.getAll('hostids[]'), ['3']);
+	await popup.close();
+
+	await render({max_hosts: 1}, selectedHosts);
+	const limitedUrl = new URL(await page.locator('.sg-group-link').first().getAttribute('href'));
+	assert.deepEqual(limitedUrl.searchParams.getAll('hostids[]'), ['1']);
+});
+
+test('indicator selection broadcasts without navigation when navigation is disabled', async () => {
+	await render({open_problems: false});
+	assert.equal(await page.locator('.sg-group-link').count(), 0);
+	const buttons = page.locator('button.sg-indicator');
+	assert.equal(await buttons.count(), 2);
+	assert.equal((await buttons.first().boundingBox()).width, 14);
+	await buttons.first().focus();
+	await page.keyboard.press('Enter');
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['1'], _hostids: ['1']});
+	assert.equal(await buttons.first().getAttribute('aria-pressed'), 'true');
+	assert.equal(await buttons.nth(1).getAttribute('aria-pressed'), 'false');
+
+	await page.evaluate(() => widget.onResize());
+	assert.equal(await page.locator('button.sg-indicator').first().getAttribute('aria-pressed'), 'true');
+	await page.locator('button.sg-indicator').nth(1).focus();
+	await page.keyboard.press('Space');
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['2'], _hostids: ['2']});
+	await page.evaluate(() => {
+		widget._lastResponse.hosts = widget._lastResponse.hosts.filter((host) => host.id !== '2');
+		widget._render(widget._lastResponse);
+	});
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: [], _hostids: []});
+});
+
+test('indicator navigation also selects host and does not open its parent card', async () => {
+	await render({open_problems: undefined});
+	const popupPromise = page.waitForEvent('popup');
+	await page.locator('.sg-indicator').first().click();
+	const popup = await popupPromise;
+	await popup.waitForLoadState();
+	assert.deepEqual(new URL(popup.url()).searchParams.getAll('hostids[]'), ['1']);
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['1'], _hostids: ['1']});
+	assert.equal(await page.locator('.sg-indicator').first().getAttribute('aria-current'), 'true');
+	await popup.close();
+});
+
+test('referred widgets receive a default host and updated selection', async () => {
+	assert.deepEqual(manifest.widget.out.map(({type}) => type), ['_hostid', '_hostids']);
+	await page.evaluate(() => { window.referred = true; });
+	await render({open_problems: false});
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['1'], _hostids: ['1']});
+	assert.equal(await page.locator('.sg-indicator').first().getAttribute('aria-pressed'), 'true');
+	await page.evaluate(() => {
+		widget._lastResponse.hosts = widget._lastResponse.hosts.filter((host) => host.id !== '1');
+		widget._render(widget._lastResponse);
+	});
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.slice(-2)), [
+		{_hostid: [], _hostids: []}, {_hostid: ['2'], _hostids: ['2']}
+	]);
+});
+
+test('selection marks duplicate indicators and survives re-rendering', async () => {
+	const duplicateHost = {
+		id: '1', name: 'one', severity: null, tags: [
+			{tag: 'sim-dc', value: '1'}, {tag: 'sim-dc', value: '2'}, {tag: 'role', value: 'web'}
+		]
+	};
+	await render({open_problems: false, duplicate_hosts: true}, [duplicateHost]);
+	await page.locator('.sg-indicator').first().click();
+	assert.equal(await page.locator('.sg-indicator.sg-selected').count(), 2);
+	await page.evaluate(() => widget.onResize());
+	assert.equal(await page.locator('.sg-indicator.sg-selected').count(), 2);
 });

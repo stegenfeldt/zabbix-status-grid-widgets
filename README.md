@@ -51,9 +51,19 @@ permission to view the hosts and triggers displayed by the widget.
   into each matching branch.
 - The most severe matching active problem determines each host's color and each
   grouping header's severity marker. Hosts with no active problems use the OK
-  color. Hovering shows the host and top problem; selecting an indicator opens
-  the Problems view filtered to that host and the widget's problem tags in a
-  new tab when the viewer has Problems-page access.
+  color. Hovering shows the host and top problem.
+- Clicking a group card opens Problems for the hosts displayed in that card.
+  Clicking an indicator selects its host and opens Problems for that host. Both
+  retain the widget's problem-tag filters and require Problems-page access.
+  Disable **Open Problems when clicked** to select hosts without opening pages.
+  Card links enumerate host IDs, so very large cards can exceed the frontend
+  server's URL-length limit.
+- The selected host is published as a dashboard data source. Configure other
+  compatible widgets to use this Status grid as their host source. When another
+  widget refers to it, the first visible host is selected until another is
+  chosen; selections persist across widget refreshes.
+- Widgets created before host selection was added need to be removed and
+  added again to receive a dashboard reference for other widgets.
 - Severity sorting is applied within groups. Large host groups are
   virtualized; the configurable indicator cap defaults to 2,000.
 - Refresh runs at the Zabbix widget's 60-second default.
