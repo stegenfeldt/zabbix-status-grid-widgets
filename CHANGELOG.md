@@ -9,6 +9,7 @@ Notable changes are recorded here. The format follows
 ### Added
 
 - Include host, linked-template and item tags in Trigger grid grouping by default.
+- Filter Trigger grid indicators by a wildcard trigger-name pattern.
 
 ## 1.0.0-rc.2 - 2026-12-07
 

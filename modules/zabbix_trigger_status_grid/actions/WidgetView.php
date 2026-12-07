@@ -55,6 +55,11 @@ class WidgetView extends CControllerDashboardWidgetView {
 		if (!empty($fields['groupids'])) {
 			$params['groupids'] = getSubGroups($fields['groupids']);
 		}
+		$trigger_name = (string) ($fields['trigger_name'] ?? '');
+		if ($trigger_name !== '' && $trigger_name !== '*') {
+			$params['search'] = ['description' => $trigger_name];
+			$params['searchWildcardsEnabled'] = true;
+		}
 		if ($include_inherited_tags) {
 			$params['selectItems'] = ['itemid'];
 		}

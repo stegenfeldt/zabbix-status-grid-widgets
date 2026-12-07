@@ -2,6 +2,8 @@
 
 (new CWidgetFormView($data))
 	->addField(new CWidgetFieldMultiSelectGroupView($data['fields']['groupids']))
+	->addField((new CWidgetFieldTextBoxView($data['fields']['trigger_name']))
+		->setFieldHint(makeHelpIcon(_('Matches the entire stored trigger name, case-insensitively. Use * for any characters; macros are not expanded.'))))
 	->addField(new CWidgetFieldTextBoxView($data['fields']['tag_keys']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['include_inherited_tags']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['show_tag_names']))

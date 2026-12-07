@@ -10,6 +10,12 @@ does not include host, template or item tags. Problem tags filter active
 problems used for status. The highest matching problem severity sets the color;
 no matching problem appears as OK.
 
+**Trigger name pattern** filters stored trigger names before the indicator
+limit. Matching is case-insensitive and covers the entire name: `*memory*`
+matches names containing "memory", while `memory` matches only that exact
+name. `*` matches any number of characters. An empty pattern matches all
+triggers. Trigger-name macros are not expanded for this filter.
+
 The layout supports responsive columns, nested cards, a configurable legend,
 indicator appearance and hover previews. The indicator limit defaults to
 Zabbix's GUI search and filter limit. The widget warns when this source limit

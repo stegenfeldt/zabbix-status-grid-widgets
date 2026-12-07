@@ -18,6 +18,7 @@ class WidgetForm extends CWidgetForm {
 	public function addFields(): self {
 		return $this
 			->addField(new CWidgetFieldMultiSelectGroup('groupids', _('Host groups')))
+			->addField(new CWidgetFieldTextBox('trigger_name', _('Trigger name pattern')))
 			->addField(new CWidgetFieldTextBox('tag_keys', _('Trigger tag keys (in layer order)')))
 			->addField((new CWidgetFieldCheckBox('include_inherited_tags',
 				_('Include host, template and item tags in grouping')))->setDefault(1))

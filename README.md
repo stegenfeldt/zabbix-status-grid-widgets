@@ -29,12 +29,12 @@ npm run package
 
 The browser tests require Playwright's Chromium (`npx playwright install chromium`).
 
-To run the optional live Trigger grouping test, set `ZABBIX_GRID_TEST_URL`
+To run the optional live Trigger grid tests, set `ZABBIX_GRID_TEST_URL`
 (with a trailing slash), `ZABBIX_GRID_TEST_TOKEN`, `ZABBIX_GRID_TEST_USER` and
 `ZABBIX_GRID_TEST_PASSWORD`, then run
-`node --test test/trigger-inheritance.integration.test.js`. Use a development
-instance with host, template and item tags; the test creates and deletes a
-temporary dashboard.
+`node --test test/trigger-grid.integration.test.js`. Use a development
+instance with host, template and item tags and several monitored triggers
+containing "memory". The tests create and delete temporary dashboards.
 
 The package command creates
 `dist/zabbix-status-grid-1.0.0-rc.2.zip`. It contains the license, changelog and
