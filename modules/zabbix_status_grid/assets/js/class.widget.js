@@ -1,0 +1,268 @@
+class CWidgetZabbixStatusGrid extends CWidget {
+	onInitialize() {
+		super.onInitialize();
+		this._lastResponse = null;
+	}
+
+	setContents(response) {
+		super.setContents(response);
+		this._lastResponse = response;
+		this._render(response);
+	}
+
+	onResize() {
+		super.onResize();
+		if (this._lastResponse !== null) {
+			this._render(this._lastResponse);
+		}
+	}
+
+	_render(response) {
+		const root = this._body.querySelector('.sg-root');
+		if (!root) {
+			return;
+		}
+
+		const settings = response.settings ?? {};
+		const hosts = response.hosts ?? [];
+		const model = ZabbixStatusGridModel;
+		const tree = model.buildTree(hosts, settings.tag_keys ?? '', {
+			showUnspecified: settings.show_unspecified,
+			duplicateHosts: settings.duplicate_hosts
+		});
+		const limited = model.limitTree(tree, settings.max_hosts ?? 2000);
+		const content = document.createElement('div');
+		content.className = 'sg-content';
+
+		const summary = document.createElement('div');
+		summary.className = 'sg-summary';
+		summary.textContent = t('Showing %1$s of %2$s indicators.')
+			.replace('%1$s', String(limited.displayed))
+			.replace('%2$s', String(limited.total));
+		content.appendChild(summary);
+
+		if (response.source_truncated) {
+			const warning = document.createElement('div');
+			warning.className = 'sg-warning';
+			warning.textContent = t('The source host list was capped; some hosts are not shown.');
+			content.appendChild(warning);
+		}
+
+		if (hosts.length === 0) {
+			content.appendChild(this._message(t('No monitored hosts are available.')));
+		}
+		else if (limited.displayed === 0) {
+			content.appendChild(this._message(t('No hosts match the selected tag keys.')));
+		}
+		else {
+			content.appendChild(this._renderLegend());
+			content.appendChild(this._renderNode(limited.tree, settings, true));
+
+			if (limited.truncated) {
+				const warning = document.createElement('div');
+				warning.className = 'sg-warning';
+				warning.textContent = t('The display cap was reached; some indicators are not shown.');
+				content.appendChild(warning);
+			}
+		}
+
+		root.replaceChildren(content);
+	}
+
+	_message(text) {
+		const message = document.createElement('div');
+		message.className = 'sg-empty';
+		message.textContent = text;
+		return message;
+	}
+
+	_renderLegend() {
+		const legend = document.createElement('div');
+		legend.className = 'sg-legend';
+
+		for (const [severity, label] of [
+			[5, t('Disaster')],
+			[4, t('High')],
+			[3, t('Average')],
+			[2, t('Warning')],
+			[1, t('Information')],
+			[0, t('Not classified')],
+			[null, t('OK / No alerts')]
+		]) {
+			const item = document.createElement('span');
+			item.className = 'sg-legend-item';
+			const swatch = document.createElement('span');
+			swatch.className = `sg-swatch ${severity === null ? 'sg-severity-ok' : `sg-severity-${severity}`}`;
+			item.append(swatch, document.createTextNode(label));
+			legend.appendChild(item);
+		}
+
+		return legend;
+	}
+
+	_renderNode(node, settings, isRoot = false) {
+		const section = document.createElement('section');
+		section.className = isRoot ? 'sg-group sg-root-group' : 'sg-group';
+		if (!isRoot) {
+			section.dataset.level = String(node.level);
+		}
+
+		const heading = document.createElement('div');
+		heading.className = 'sg-group-heading';
+		const label = isRoot
+			? (node.children.length === 0 ? t('Hosts') : '')
+			: (node.label === '(Unspecified)' ? t('(Unspecified)') : node.label);
+
+		if (label !== '') {
+			const status = document.createElement('span');
+			const severity = ZabbixStatusGridModel.highestSeverity(node);
+			status.className = `sg-group-severity ${severity === null ? 'sg-severity-ok' : `sg-severity-${severity}`}`;
+			status.dataset.severity = severity === null ? 'ok' : String(severity);
+			status.title = severity === null ? t('OK / No alerts') : this._severityLabel(severity);
+			status.setAttribute('aria-label', status.title);
+			if (settings.patterns && severity !== null) {
+				status.classList.add('sg-pattern');
+			}
+			heading.appendChild(status);
+
+			const labelElement = document.createElement('span');
+			labelElement.textContent = label;
+			heading.appendChild(labelElement);
+		}
+
+		if (settings.show_counts) {
+			const count = this._countHosts(node);
+			const countLabel = document.createElement('span');
+			countLabel.className = 'sg-count';
+			countLabel.textContent = `${count} ${t('hosts')}`;
+			heading.appendChild(countLabel);
+		}
+
+		if (heading.childElementCount > 0) {
+			section.appendChild(heading);
+		}
+
+		for (const child of node.children) {
+			section.appendChild(this._renderNode(child, settings));
+		}
+
+		if (node.hosts.length > 0) {
+			section.appendChild(this._renderHostList(node.hosts, settings));
+		}
+
+		return section;
+	}
+
+	_countHosts(node) {
+		return ZabbixStatusGridModel.countUniqueHosts(node).size;
+	}
+
+	_severityLabel(severity) {
+		return [
+			t('Not classified'),
+			t('Information'),
+			t('Warning'),
+			t('Average'),
+			t('High'),
+			t('Disaster')
+		][severity] ?? t('Not classified');
+	}
+
+	_renderHostList(hosts, settings) {
+		const list = document.createElement('div');
+		list.className = 'sg-host-list';
+		list.setAttribute('role', 'list');
+
+		if (hosts.length > 80) {
+			list.classList.add('sg-host-list-virtual');
+			list.addEventListener('scroll', () => this._renderHostWindow(list, hosts, settings), {passive: true});
+			requestAnimationFrame(() => {
+				if (list.isConnected) {
+					this._renderHostWindow(list, hosts, settings);
+				}
+			});
+		}
+		else {
+			for (const host of hosts) {
+				list.appendChild(this._renderIndicator(host, settings));
+			}
+		}
+
+		return list;
+	}
+
+	_renderHostWindow(list, hosts, settings) {
+		const size = Number(settings.size) || 14;
+		const gap = 4;
+		const columns = Math.max(1, Math.floor((list.clientWidth + gap) / (size + gap)));
+		const rowHeight = size + gap;
+		const visibleRows = Math.ceil(list.clientHeight / rowHeight) + 2;
+		const firstRow = Math.max(0, Math.floor(list.scrollTop / rowHeight));
+		const start = firstRow * columns;
+		const end = Math.min(hosts.length, (firstRow + visibleRows) * columns);
+		const fragment = document.createDocumentFragment();
+
+		list.style.setProperty('--sg-size', `${size}px`);
+		list.style.gridTemplateColumns = `repeat(${columns}, ${size}px)`;
+
+		if (start > 0) {
+			const spacer = document.createElement('div');
+			spacer.className = 'sg-virtual-spacer';
+			spacer.style.height = `${firstRow * rowHeight}px`;
+			spacer.style.gridColumn = `1 / span ${columns}`;
+			spacer.setAttribute('aria-hidden', 'true');
+			fragment.appendChild(spacer);
+		}
+
+		for (let index = start; index < end; index++) {
+			fragment.appendChild(this._renderIndicator(hosts[index], settings));
+		}
+
+		const trailingRows = Math.ceil(hosts.length / columns) - Math.ceil(end / columns);
+		if (trailingRows > 0) {
+			const spacer = document.createElement('div');
+			spacer.className = 'sg-virtual-spacer';
+			spacer.style.height = `${trailingRows * rowHeight}px`;
+			spacer.style.gridColumn = `1 / span ${columns}`;
+			spacer.setAttribute('aria-hidden', 'true');
+			fragment.appendChild(spacer);
+		}
+
+		list.replaceChildren(fragment);
+	}
+
+	_renderIndicator(host, settings) {
+		const canOpenHosts = Boolean(settings.can_open_hosts);
+		const indicator = document.createElement(canOpenHosts ? 'a' : 'span');
+		const severity = host.severity === null || host.severity === undefined
+			? null
+			: Number(host.severity);
+		const label = severity === null ? t('OK / No alerts') : this._severityLabel(severity);
+		const description = severity === null ? '' : ` - ${host.problem}`;
+
+		indicator.className = `sg-indicator ${severity === null ? 'sg-severity-ok' : `sg-severity-${severity}`}`;
+		indicator.dataset.severity = severity === null ? 'ok' : String(severity);
+		if (settings.patterns && severity !== null) {
+			indicator.classList.add('sg-pattern');
+		}
+		if (Number(settings.shape) === 1) {
+			indicator.classList.add('sg-circle');
+		}
+
+		indicator.style.setProperty('--sg-size', `${Number(settings.size) || 14}px`);
+		indicator.title = `${host.name}: ${label}${description}`;
+		indicator.setAttribute('aria-label', indicator.title);
+		indicator.setAttribute('role', 'listitem');
+
+		if (canOpenHosts) {
+			const url = new URL('zabbix.php', window.location.href);
+			url.searchParams.set('action', 'host.dashboard.view');
+			url.searchParams.set('hostid', host.id);
+			indicator.href = url.toString();
+			indicator.target = '_blank';
+			indicator.rel = 'noopener noreferrer';
+		}
+
+		return indicator;
+	}
+}
