@@ -49,6 +49,9 @@ test.beforeEach(async () => {
 		window.CWidget = class {
 			onInitialize() {}
 			onResize() {}
+			onDeactivate() {}
+			onDestroy() {}
+			onClearContents() {}
 			isReferred() { return window.referred; }
 			broadcast(data) { window.broadcasts.push(data); }
 		};
@@ -224,6 +227,51 @@ test('selection marks duplicate indicators and survives re-rendering', async () 
 	assert.equal(await page.locator('.sg-indicator.sg-selected').count(), 2);
 	await page.evaluate(() => widget.onResize());
 	assert.equal(await page.locator('.sg-indicator.sg-selected').count(), 2);
+});
+
+test('hover and keyboard focus show a magnified, safe host preview', async () => {
+	await render({open_problems: false}, [
+		{...hosts[0], hover_text: 'Custom <host>\nline two'}, hosts[1]
+	]);
+	const indicator = page.locator('.sg-indicator').first();
+	const preview = page.locator('.sg-indicator-preview');
+	await indicator.hover();
+	assert.equal(await preview.locator('.sg-indicator-preview-label').innerText(), 'Custom <host>\nline two');
+	assert.equal(await preview.locator('.sg-indicator-preview-label host').count(), 0);
+	assert.equal(await preview.locator('.sg-indicator-preview-status').innerText(), 'Warning - Disk');
+	assert.match(await indicator.getAttribute('aria-label'), /Custom <host>[\s\S]*one: Warning - Disk/);
+	assert.equal(await preview.locator('.sg-indicator-preview-swatch').evaluate((el) => el.offsetWidth), 48);
+	const bounds = await preview.boundingBox();
+	assert.ok(bounds.x >= 0 && bounds.y >= 0);
+	assert.ok(bounds.x + bounds.width <= 1600 && bounds.y + bounds.height <= 900);
+	await page.mouse.move(0, 0);
+	assert.equal(await preview.count(), 0);
+
+	await page.locator('.sg-indicator').nth(1).focus();
+	assert.equal(await preview.locator('.sg-indicator-preview-label').innerText(), 'two');
+	await page.keyboard.press('Escape');
+	assert.equal(await preview.count(), 0);
+	await indicator.focus();
+	assert.equal(await preview.count(), 1);
+	await page.evaluate(() => widget.onDeactivate());
+	assert.equal(await preview.count(), 0);
+});
+
+test('virtualized preview is dismissed on scroll and widget re-render', async () => {
+	await page.locator('.widget-body').evaluate((el) => { el.style.width = '220px'; });
+	const manyHosts = Array.from({length: 300}, (_, i) => ({
+		id: String(i + 1), name: `host-${i + 1}`, severity: null, tags: []
+	}));
+	await render({tag_keys: '', open_problems: false}, manyHosts);
+	const list = page.locator('.sg-host-list-virtual');
+	await list.locator('.sg-indicator').first().hover();
+	assert.equal(await page.locator('.sg-indicator-preview-label').innerText(), 'host-1');
+	await list.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+	await page.waitForFunction(() => document.querySelector('.sg-indicator-preview') === null);
+	await list.locator('.sg-indicator').last().focus();
+	assert.equal(await page.locator('.sg-indicator-preview').count(), 1);
+	await page.evaluate(() => widget.onResize());
+	assert.equal(await page.locator('.sg-indicator-preview').count(), 0);
 });
 
 test('indicator sizes reflow without overlap in normal and virtualized lists', async () => {

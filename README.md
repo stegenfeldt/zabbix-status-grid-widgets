@@ -51,7 +51,13 @@ permission to view the hosts and triggers displayed by the widget.
   into each matching branch.
 - The most severe matching active problem determines each host's color and each
   grouping header's severity marker. Hosts with no active problems use the OK
-  color. Hovering shows the host and top problem.
+  color. Hovering or focusing an indicator shows an enlarged status preview,
+  the host name and top problem.
+- **Advanced configuration → Hover text** controls the preview label and
+  defaults to `{HOST.NAME}`. It supports the host, interface and inventory
+  macros available to the Top hosts text column, user macros and macro
+  functions (for example `{{HOST.NAME}.regsub("^(.*)$", "\1")}`). Item
+  macros are not supported because indicators represent hosts, not items.
 - Clicking a group card opens Problems for the hosts displayed in that card.
   Clicking an indicator selects its host and opens Problems for that host. Both
   retain the widget's problem-tag filters and require Problems-page access.

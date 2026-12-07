@@ -3,9 +3,11 @@ class CWidgetZabbixStatusGrid extends CWidget {
 		super.onInitialize();
 		this._lastResponse = null;
 		this._selectedHostId = null;
+		this._indicatorPreview = null;
 	}
 
 	setContents(response) {
+		this._hideIndicatorPreview();
 		super.setContents(response);
 		this._lastResponse = response;
 		this._render(response);
@@ -24,7 +26,23 @@ class CWidgetZabbixStatusGrid extends CWidget {
 		}
 	}
 
+	onDeactivate() {
+		this._hideIndicatorPreview();
+		super.onDeactivate();
+	}
+
+	onDestroy() {
+		this._hideIndicatorPreview();
+		super.onDestroy();
+	}
+
+	onClearContents() {
+		this._hideIndicatorPreview();
+		super.onClearContents();
+	}
+
 	_render(response) {
+		this._hideIndicatorPreview();
 		const root = this._body.querySelector('.sg-root');
 		if (!root) {
 			return;
@@ -290,8 +308,23 @@ class CWidgetZabbixStatusGrid extends CWidget {
 		}
 
 		indicator.style.setProperty('--sg-size', `${Number(settings.size) || 14}px`);
-		indicator.title = `${host.name}: ${label}${description}`;
-		indicator.setAttribute('aria-label', indicator.title);
+		const hoverText = host.hover_text ?? host.name;
+		const statusText = `${host.name}: ${label}${description}`;
+		indicator.setAttribute('aria-label', hoverText && hoverText !== host.name
+			? `${hoverText}. ${statusText}`
+			: statusText);
+		indicator.addEventListener('mouseenter', () => this._showIndicatorPreview(indicator, hoverText, label + description));
+		indicator.addEventListener('mouseleave', () => {
+			if (document.activeElement !== indicator) {
+				this._hideIndicatorPreview();
+			}
+		});
+		indicator.addEventListener('focus', () => this._showIndicatorPreview(indicator, hoverText, label + description));
+		indicator.addEventListener('blur', () => {
+			if (!indicator.matches(':hover')) {
+				this._hideIndicatorPreview();
+			}
+		});
 		this._updateIndicatorSelection(indicator);
 		indicator.addEventListener('click', () => {
 			this._selectHost(String(host.id));
@@ -307,6 +340,63 @@ class CWidgetZabbixStatusGrid extends CWidget {
 		}
 
 		return indicator;
+	}
+
+	_showIndicatorPreview(indicator, text, status) {
+		this._hideIndicatorPreview();
+
+		const preview = document.createElement('div');
+		preview.className = 'overlay-dialogue sg-indicator-preview';
+		preview.setAttribute('aria-hidden', 'true');
+		const swatch = document.createElement('span');
+		swatch.className = 'sg-indicator-preview-swatch';
+		const style = getComputedStyle(indicator);
+		swatch.style.backgroundColor = style.backgroundColor;
+		swatch.style.backgroundImage = style.backgroundImage;
+		swatch.style.borderRadius = style.borderRadius;
+		const details = document.createElement('div');
+		details.className = 'sg-indicator-preview-details';
+		const label = document.createElement('div');
+		label.className = 'sg-indicator-preview-label';
+		label.textContent = text;
+		const statusLabel = document.createElement('div');
+		statusLabel.className = 'sg-indicator-preview-status';
+		statusLabel.textContent = status;
+		details.append(label, statusLabel);
+		preview.append(swatch, details);
+		document.body.appendChild(preview);
+
+		const bounds = indicator.getBoundingClientRect();
+		const width = preview.offsetWidth;
+		const height = preview.offsetHeight;
+		preview.style.left = `${Math.max(4, Math.min(window.innerWidth - width - 4,
+			bounds.left + bounds.width / 2 - width / 2))}px`;
+		preview.style.top = `${Math.max(4, Math.min(window.innerHeight - height - 4,
+			bounds.top + bounds.height / 2 - height / 2))}px`;
+
+		const dismiss = () => this._hideIndicatorPreview();
+		const dismissOnEscape = (event) => {
+			if (event.key === 'Escape') {
+				dismiss();
+			}
+		};
+		document.addEventListener('scroll', dismiss, true);
+		window.addEventListener('resize', dismiss);
+		document.addEventListener('keydown', dismissOnEscape);
+		this._indicatorPreview = {preview, dismiss, dismissOnEscape};
+	}
+
+	_hideIndicatorPreview() {
+		if (this._indicatorPreview === null) {
+			return;
+		}
+
+		const {preview, dismiss, dismissOnEscape} = this._indicatorPreview;
+		preview.remove();
+		document.removeEventListener('scroll', dismiss, true);
+		window.removeEventListener('resize', dismiss);
+		document.removeEventListener('keydown', dismissOnEscape);
+		this._indicatorPreview = null;
 	}
 
 	_problemsUrl(hostids, settings) {

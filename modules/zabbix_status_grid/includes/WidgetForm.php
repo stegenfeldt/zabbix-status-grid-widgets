@@ -10,6 +10,7 @@ use Zabbix\Widgets\Fields\CWidgetFieldMultiSelectGroup;
 use Zabbix\Widgets\Fields\CWidgetFieldRadioButtonList;
 use Zabbix\Widgets\Fields\CWidgetFieldSelect;
 use Zabbix\Widgets\Fields\CWidgetFieldTags;
+use Zabbix\Widgets\Fields\CWidgetFieldTextArea;
 use Zabbix\Widgets\Fields\CWidgetFieldTextBox;
 
 class WidgetForm extends CWidgetForm {
@@ -51,6 +52,10 @@ class WidgetForm extends CWidgetForm {
 			->addField(
 				(new CWidgetFieldCheckBox('open_problems', _('Open Problems when clicked')))
 					->setDefault(1)
+			)
+			->addField(
+				(new CWidgetFieldTextArea('hover_text', _('Hover text')))
+					->setDefault('{HOST.NAME}')
 			)
 			->addField(
 				(new CWidgetFieldCheckBox('patterns', _('Use pattern overlays')))

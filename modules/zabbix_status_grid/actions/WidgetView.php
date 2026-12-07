@@ -5,6 +5,7 @@ namespace Modules\ZabbixStatusGrid\Actions;
 use API;
 use CControllerDashboardWidgetView;
 use CControllerResponseData;
+use CMacrosResolverHelper;
 use CRoleHelper;
 use CSettingsHelper;
 
@@ -50,6 +51,13 @@ class WidgetView extends CControllerDashboardWidgetView {
 		if ($source_truncated) {
 			$hosts = array_slice($hosts, 0, $max_hosts);
 		}
+
+		$hover_text = (string) ($fields['hover_text'] ?? '{HOST.NAME}');
+		$hover_labels = $hosts
+			? CMacrosResolverHelper::resolveWidgetTopHostsTextColumns(
+				[$hover_text], array_column($hosts, 'hostid')
+			)[0]
+			: [];
 
 		$problems = [];
 		if ($hosts) {
@@ -106,6 +114,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$host_data[] = [
 				'id' => $hostid,
 				'name' => (string) ($host['name'] !== '' ? $host['name'] : $host['host']),
+				'hover_text' => $hover_labels[$hostid],
 				'tags' => $tags,
 				'severity' => $problem['severity'] ?? null,
 				'problem' => $problem['description'] ?? ''
