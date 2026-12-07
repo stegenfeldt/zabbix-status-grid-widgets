@@ -298,6 +298,15 @@
 	background-color: var(--sg-color-ok);
 }
 
+.sg-severity-unknown {
+	background-color: var(--sg-color-notclassified);
+	background-image: repeating-linear-gradient(
+		45deg,
+		transparent 0 3px,
+		color-mix(in srgb, currentColor 70%, transparent) 3px 5px
+	);
+}
+
 .sg-pattern[data-severity="5"] {
 	background-image: repeating-linear-gradient(
 		45deg,

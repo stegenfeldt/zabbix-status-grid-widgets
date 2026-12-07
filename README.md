@@ -5,7 +5,8 @@ A suite of Zabbix 7.4 dashboard widgets:
 - **Host status grid** displays monitored hosts as severity-colored indicators.
 - [Trigger status grid](modules/zabbix_trigger_status_grid/README.md) displays
   monitored triggers as severity-colored indicators.
-- [Item status grid](modules/zabbix_item_status_grid/README.md) is a placeholder.
+- [Item status grid](modules/zabbix_item_status_grid/README.md) displays
+  monitored items by related problems or value thresholds.
 
 Host status grid groups hosts by ordered tag layers. It uses the Zabbix
 frontend API under the viewer's session; it stores no API tokens and needs no
@@ -37,9 +38,15 @@ instance with host, template and item tags and several monitored triggers
 containing "memory". The tests create and delete temporary dashboards and a
 multi-host trigger using existing `sim.clock` items.
 
+Run `node --test test/item-grid.integration.test.js` with the same variables
+to test Item grid against a monitored `sim-lab` host with inherited template
+tags. The test creates temporary trapper items, triggers, problems and a
+dashboard, then deletes the dashboard, triggers and items. Run these tests
+only on a development instance where those changes are acceptable.
+
 The package command creates
-`dist/zabbix-status-grid-1.0.0-rc.2.zip`. It contains the license, changelog and
-implemented module directories at its root. Placeholder directories are excluded.
+`dist/zabbix-status-grid-1.0.0-rc.3.zip`. It contains the license, changelog and
+all three module directories at its root.
 
 ## Install
 
@@ -49,8 +56,8 @@ implemented module directories at its root. Placeholder directories are excluded
    and enable the desired status grids.
 3. Add a status grid widget to a dashboard and configure its tag layers.
 
-The widget needs a Zabbix 7.4 frontend. Each dashboard viewer must have
-permission to view the hosts and triggers displayed by the widget.
+The widgets need a Zabbix 7.4 frontend. Dashboard viewers need permission to
+view the displayed hosts, triggers and items, as well as any linked pages.
 
 If upgrading from the former `zabbix_status_grid/` directory, disable the old
 module, replace that directory with `zabbix_host_status_grid/`, then scan and

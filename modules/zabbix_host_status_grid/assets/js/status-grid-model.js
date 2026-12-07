@@ -8,6 +8,9 @@
 	}
 
 	function severityRank(host) {
+		if (host.rank !== undefined && host.rank !== null) {
+			return Number(host.rank);
+		}
 		return host.severity === null || host.severity === undefined
 			? -1
 			: Number(host.severity);

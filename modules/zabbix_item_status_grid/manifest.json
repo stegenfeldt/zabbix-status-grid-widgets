@@ -1,0 +1,30 @@
+{
+  "manifest_version": 2.0,
+  "id": "zabbix_item_status_grid",
+  "type": "widget",
+  "name": "Item status grid",
+  "namespace": "ZabbixItemStatusGrid",
+  "version": "1.0.0-rc.3",
+  "author": "Zabbix Status Grid contributors",
+  "description": "Hierarchical item grid with problem or value-based status.",
+  "widget": {
+    "name": "Item status grid",
+    "size": {"width": 36, "height": 10},
+    "form_class": "WidgetForm",
+    "js_class": "CWidgetZabbixItemStatusGrid",
+    "refresh_rate": 60,
+    "out": [
+      {"type": "_hostid"},
+      {"type": "_hostids"},
+      {"type": "_itemid"},
+      {"type": "_itemids"}
+    ]
+  },
+  "actions": {
+    "widget.zabbix_item_status_grid.view": {"class": "WidgetView"}
+  },
+  "assets": {
+    "css": ["widget.css"],
+    "js": ["status-grid-model.js", "class.widget.js", "class.item.js"]
+  }
+}

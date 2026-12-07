@@ -1,0 +1,248 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {chromium} = require('playwright');
+
+const {ZABBIX_GRID_TEST_URL: baseUrl, ZABBIX_GRID_TEST_TOKEN: token,
+	ZABBIX_GRID_TEST_USER: user, ZABBIX_GRID_TEST_PASSWORD: password} = process.env;
+
+async function api(method, params) {
+	const response = await fetch(new URL('api_jsonrpc.php', baseUrl), {
+		method: 'POST',
+		headers: {'Content-Type': 'application/json-rpc', Authorization: `Bearer ${token}`},
+		body: JSON.stringify({jsonrpc: '2.0', method, params, id: 1})
+	});
+	assert.ok(response.ok);
+	const result = await response.json();
+	assert.equal(result.error, undefined, JSON.stringify(result.error));
+	return result.result;
+}
+
+async function until(check, timeout = 90000) {
+	const deadline = Date.now() + timeout;
+	while (Date.now() < deadline) {
+		const result = await check();
+		if (result) {
+			return result;
+		}
+		await new Promise((resolve) => setTimeout(resolve, 1000));
+	}
+	throw new Error('Timed out waiting for Zabbix fixture');
+}
+
+test('Item grid filters, related problems and thresholds', {
+	skip: !baseUrl || !token || !user || !password,
+	timeout: 240000
+}, async () => {
+	const hosts = await api('host.get', {
+		output: ['hostid', 'host'], filter: {host: ['sim-lab']}, monitored_hosts: true,
+		selectTags: ['tag', 'value'], selectInheritedTags: ['tag', 'value']
+	});
+	assert.equal(hosts.length, 1, 'A monitored sim-lab host is required');
+	const host = hosts[0];
+	const suffix = `${Date.now()}${Math.floor(Math.random() * 100000)}`;
+	const prefix = `Grid fixture ${suffix}`;
+	const names = ['below', 'boundary', 'between', 'upper', 'above', 'text', 'empty',
+		'decimal', 'binary-below', 'binary-equal'];
+	const inheritedTag = host.inheritedTags.find((tag) =>
+		!host.tags.some((direct) => direct.tag === tag.tag && direct.value === tag.value));
+	assert.ok(inheritedTag, 'sim-lab must have an inherited template tag');
+	const ids = [];
+	const triggerIds = [];
+	let dashboardId;
+	let browser;
+	try {
+		const created = await api('item.create', names.map((name) => ({
+			hostid: host.hostid, name: `${prefix} ${name}`, key_: `grid.fixture.${suffix}.${name}`,
+			type: 2, value_type: name === 'text' ? 4 : 0,
+			units: name.startsWith('binary-') ? 'B' : '',
+			tags: [{tag: 'grid-fixture', value: suffix}]
+		})));
+		ids.push(...created.itemids);
+		const createdTriggers = await api('trigger.create', ['low', 'high'].map((level, index) => ({
+			description: `${prefix} ${level}`,
+			expression: `last(/${host.host}/grid.fixture.${suffix}.between)>40`,
+			priority: index === 0 ? 2 : 4,
+			tags: [{tag: 'grid-level', value: level}]
+		})));
+		triggerIds.push(...createdTriggers.triggerids);
+
+		const values = ['10', '40', '50', '80', '90', 'hello', null, '1000', '1023', '1024'];
+		for (let index = 0; index < values.length; index++) {
+			if (values[index] === null) {
+				continue;
+			}
+			await until(async () => {
+				const result = await api('history.push', [{itemid: ids[index], value: values[index]}]);
+				return !result.data[0].error;
+			});
+		}
+		await until(async () => {
+			const problems = await api('problem.get', {output: ['objectid'], objectids: triggerIds});
+			return new Set(problems.map((problem) => problem.objectid)).size === 2;
+		});
+
+		const tagFields = (field, tag, value) => [
+			{type: 1, name: `${field}.0.tag`, value: tag},
+			{type: 0, name: `${field}.0.operator`, value: 1},
+			{type: 1, name: `${field}.0.value`, value}
+		];
+		const thresholds = [
+			{type: 0, name: 'mode', value: 1},
+			{type: 1, name: 'thresholds.0.threshold', value: '40'},
+			{type: 1, name: 'thresholds.0.color', value: '000000'},
+			{type: 1, name: 'thresholds.1.threshold', value: '80'},
+			{type: 1, name: 'thresholds.1.color', value: 'FFFFFF'}
+		];
+		const cases = [
+			['Problems', []],
+			['Problem filter', tagFields('problem_tags', 'grid-level', 'low')],
+			['Trigger filter', tagFields('trigger_tags', 'grid-level', 'high')],
+			['No problems', tagFields('problem_tags', 'grid-level', 'missing')],
+			['Thresholds', thresholds],
+			['Empty thresholds', [{type: 0, name: 'mode', value: 1}]],
+			['Interpolation', [...thresholds, {type: 0, name: 'interpolation', value: 1}]],
+			['Limit', [{type: 0, name: 'max_hosts', value: 2}]],
+			['Item tags', tagFields('item_tags', 'grid-fixture', suffix)],
+			['Missing host tag', tagFields('host_tags', 'grid-fixture-missing', suffix)],
+			['Inherited host filter', tagFields('host_tags', inheritedTag.tag, inheritedTag.value)],
+			['Inherited grouping', [{type: 1, name: 'tag_keys', value: inheritedTag.tag}]],
+			['Direct grouping', [{type: 1, name: 'tag_keys', value: inheritedTag.tag},
+				{type: 0, name: 'include_inherited_tags', value: 0}]],
+			['Suffixes', [
+				{type: 0, name: 'mode', value: 1},
+				{type: 1, name: 'thresholds.0.threshold', value: '1K'},
+				{type: 1, name: 'thresholds.0.color', value: '123456'}
+			]],
+			['Grouping', [{type: 1, name: 'tag_keys', value: 'grid-fixture'}, ...thresholds]]
+		];
+		const widgets = cases.map(([name, fields], index) => ({
+			type: 'zabbix_item_status_grid', name, x: (index % 3) * 24,
+			y: Math.floor(index / 3) * 10, width: 24, height: 10,
+			fields: [{type: 1, name: 'item_name', value: `${prefix} *`}, ...fields]
+		}));
+		for (const [type, name] of [
+			['zabbix_status_grid', 'Host grid'],
+			['zabbix_trigger_status_grid', 'Trigger grid']
+		]) {
+			const index = widgets.length;
+			widgets.push({type, name, x: (index % 3) * 24, y: Math.floor(index / 3) * 10,
+				width: 24, height: 10, fields: [{type: 0, name: 'max_hosts', value: 2}]});
+		}
+		const dashboard = await api('dashboard.create', {
+			name: `Temporary item grid test ${suffix}`, pages: [{widgets}]
+		});
+		dashboardId = dashboard.dashboardids[0];
+		browser = await chromium.launch({headless: true});
+		const page = await browser.newPage({viewport: {width: 1600, height: 1000}});
+		const responses = new Map();
+		const errors = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		const captureResponse = (response) => {
+			if (/widget\.zabbix_(?:item_status|trigger_status|status)_grid\.view/.test(response.url())) {
+				response.json().then((data) => responses.set(data.name, data),
+					(error) => errors.push(error.message));
+			}
+		};
+		page.on('response', captureResponse);
+		await page.goto(baseUrl);
+		await page.locator('[name=name]').fill(user);
+		await page.locator('[name=password]').fill(password);
+		await page.locator('[name=enter]').click();
+		await page.goto(new URL(`zabbix.php?action=dashboard.view&dashboardid=${dashboardId}`, baseUrl).href);
+		await until(() => responses.size === widgets.length, 30000);
+		page.off('response', captureResponse);
+
+		const item = (name, index) => {
+			const result = responses.get(name).hosts.find((entry) => entry.id === ids[index]);
+			assert.ok(result, `${name}: missing ${names[index]}`);
+			return result;
+		};
+		assert.equal(item('Problems', 2).severity, 4);
+		assert.equal(item('Problems', 2).status, 'problem');
+		assert.equal(item('Problem filter', 2).severity, 2);
+		assert.equal(item('Trigger filter', 2).severity, 4);
+		assert.deepEqual(item('Trigger filter', 2).triggerids, [triggerIds[1]]);
+		assert.equal(item('No problems', 2).status, 'ok');
+		assert.equal(item('Problems', 6).status, 'unknown');
+		assert.equal(item('Problems', 5).status, 'ok');
+		assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map((index) => item('Thresholds', index).status),
+			['ok', 'threshold', 'threshold', 'threshold', 'threshold', 'unknown', 'unknown']);
+		assert.deepEqual([1, 2, 3, 4].map((index) => item('Thresholds', index).color),
+			['#000000', '#000000', '#FFFFFF', '#FFFFFF']);
+		assert.equal(item('Interpolation', 2).color, '#404040');
+		assert.ok(item('Interpolation', 2).rank > item('Interpolation', 1).rank);
+		assert.equal(item('Empty thresholds', 2).status, 'ok');
+		assert.equal(item('Empty thresholds', 5).status, 'unknown');
+		assert.ok(item('Problems', 2).hover_text.includes(`${prefix} between`));
+		assert.equal(responses.get('Limit').hosts.length, 2);
+		assert.equal(responses.get('Limit').source_truncated, true);
+		assert.equal(responses.get('Item tags').hosts.length, names.length);
+		assert.equal(responses.get('Missing host tag').hosts.length, 0);
+		assert.equal(responses.get('Inherited host filter').hosts.length, names.length);
+		const hasInheritedTag = (entry) => entry.tags.some((tag) =>
+			tag.tag === inheritedTag.tag && tag.value === inheritedTag.value);
+		assert.ok(hasInheritedTag(item('Inherited grouping', 0)));
+		assert.ok(!hasInheritedTag(item('Direct grouping', 0)));
+		assert.equal(item('Suffixes', 7).color, '#123456');
+		assert.equal(item('Suffixes', 8).status, 'ok');
+		assert.equal(item('Suffixes', 9).color, '#123456');
+		assert.deepEqual([responses.get('Problems').settings.size, responses.get('Problems').settings.ok_color],
+			[24, '9CCC65']);
+
+		const widget = (name) => page.locator('.dashboard-grid-widget')
+			.filter({has: page.getByText(name, {exact: true})});
+		const link = widget('Grouping').locator('.sg-group-label');
+		await link.waitFor();
+		const url = new URL(await link.getAttribute('href'));
+		assert.equal(url.pathname.endsWith('/history.php'), true);
+		assert.deepEqual(url.searchParams.getAll('itemids[]').sort(), [...ids].sort());
+		const history = await page.request.get(url.href);
+		assert.equal(history.status(), 200);
+		assert.match(await history.text(), /hello/);
+		assert.deepEqual(errors, []);
+
+		await page.getByRole('button', {name: 'Edit dashboard'}).click();
+		await widget('Thresholds').getByRole('button', {name: 'Edit widget settings'}).click();
+		assert.equal(await page.getByLabel('Item name pattern').inputValue(), `${prefix} *`);
+		await page.getByLabel('Item name pattern').fill(`${prefix} between`);
+		const updatedResponse = page.waitForResponse((response) =>
+			response.url().includes('widget.zabbix_item_status_grid.view'));
+		await page.getByRole('dialog').getByRole('button', {name: 'Apply'}).click();
+		const updated = await (await updatedResponse).json();
+		assert.equal(updated.name, 'Thresholds');
+		assert.deepEqual(updated.hosts.map((entry) => entry.id), [ids[2]]);
+		await page.getByRole('button', {name: 'Save changes'}).click();
+		await page.getByRole('button', {name: 'Edit dashboard'}).waitFor();
+		await page.reload();
+		const savedIndicators = widget('Thresholds').locator('.sg-indicator');
+		await savedIndicators.first().waitFor();
+		assert.equal(await savedIndicators.count(), 1);
+		assert.equal(await savedIndicators.first().getAttribute('data-itemid'), ids[2]);
+	}
+	finally {
+		try {
+			if (browser) {
+				await browser.close();
+			}
+		}
+		finally {
+			try {
+				if (dashboardId) {
+					await api('dashboard.delete', [dashboardId]);
+				}
+			}
+			finally {
+				try {
+					if (triggerIds.length) {
+						await api('trigger.delete', triggerIds);
+					}
+				}
+				finally {
+					if (ids.length) {
+						await api('item.delete', ids);
+					}
+				}
+			}
+		}
+	}
+});

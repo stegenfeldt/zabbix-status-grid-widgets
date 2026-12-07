@@ -6,8 +6,11 @@ Notable changes are recorded here. The format follows
 
 ## Unreleased
 
+## 1.0.0-rc.3 - 2026-12-07
+
 ### Added
 
+- Item status grid with related-problem and value-threshold coloring.
 - Include host, linked-template and item tags in Trigger grid grouping by default.
 - Filter Trigger grid indicators by a wildcard trigger-name pattern.
 - Filter Trigger grid indicators by host and linked-template tags.

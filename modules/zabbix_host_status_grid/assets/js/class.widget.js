@@ -90,7 +90,7 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 		}
 		else {
 			if (settings.show_legend !== false) {
-				content.appendChild(this._renderLegend());
+				content.appendChild(this._renderLegend(settings));
 			}
 			content.appendChild(this._renderNode(limited.tree, settings, true));
 
@@ -168,17 +168,21 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 
 		if (label !== '') {
 			const status = document.createElement('span');
-			const severity = ZabbixStatusGridModel.highestSeverity(node);
-			status.className = `sg-group-severity ${severity === null ? 'sg-severity-ok' : `sg-severity-${severity}`}`;
-			status.dataset.severity = severity === null ? 'ok' : String(severity);
-			status.title = severity === null ? t('OK / No alerts') : this._severityLabel(severity);
+			const groupStatus = this._groupStatus(node, settings);
+			status.className = `sg-group-severity ${groupStatus.className}`;
+			status.dataset.severity = groupStatus.value;
+			status.title = groupStatus.label;
 			status.setAttribute('aria-label', status.title);
-			if (settings.patterns && severity !== null) {
+			if (groupStatus.color) {
+				status.style.backgroundColor = groupStatus.color;
+			}
+			if (groupStatus.pattern) {
 				status.classList.add('sg-pattern');
 			}
 			heading.appendChild(status);
 
-			const canNavigate = !isRoot && settings.can_open_problems && settings.open_problems !== false;
+			const url = isRoot ? null : this._navigationUrl([...ZabbixStatusGridModel.countUniqueHosts(node)], settings);
+			const canNavigate = url !== null;
 			const labelElement = document.createElement(canNavigate ? 'a' : 'span');
 			labelElement.className = 'sg-group-label';
 			labelElement.textContent = !isRoot && settings.show_tag_names
@@ -186,7 +190,7 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 				: label;
 			if (canNavigate) {
 				labelElement.classList.add('sg-group-link');
-				labelElement.href = this._problemsUrl([...ZabbixStatusGridModel.countUniqueHosts(node)], settings);
+				labelElement.href = url;
 				labelElement.target = '_blank';
 				labelElement.rel = 'noopener noreferrer';
 				section.classList.add('sg-group-clickable');
@@ -224,6 +228,27 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 
 	_countHosts(node) {
 		return ZabbixStatusGridModel.countUniqueHosts(node).size;
+	}
+
+	_groupStatus(node, settings) {
+		const severity = ZabbixStatusGridModel.highestSeverity(node);
+		return {
+			className: severity === null ? 'sg-severity-ok' : `sg-severity-${severity}`,
+			value: severity === null ? 'ok' : String(severity),
+			label: severity === null ? t('OK / No alerts') : this._severityLabel(severity),
+			pattern: settings.patterns && severity !== null
+		};
+	}
+
+	_indicatorStatus(host, settings) {
+		const severity = host.severity === null || host.severity === undefined ? null : Number(host.severity);
+		return {
+			className: severity === null ? 'sg-severity-ok' : `sg-severity-${severity}`,
+			value: severity === null ? 'ok' : String(severity),
+			label: severity === null ? t('OK / No alerts') : this._severityLabel(severity),
+			description: severity === null ? '' : ` - ${host.problem}`,
+			pattern: settings.patterns && severity !== null
+		};
 	}
 
 	_severityLabel(severity) {
@@ -300,18 +325,18 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 	}
 
 	_renderIndicator(host, settings) {
-		const canOpenProblems = Boolean(settings.can_open_problems) && settings.open_problems !== false;
-		const indicator = document.createElement(canOpenProblems ? 'a' : 'button');
-		const severity = host.severity === null || host.severity === undefined
-			? null
-			: Number(host.severity);
-		const label = severity === null ? t('OK / No alerts') : this._severityLabel(severity);
-		const description = severity === null ? '' : ` - ${host.problem}`;
+		const url = this._navigationUrl([host.id], settings);
+		const indicator = document.createElement(url !== null ? 'a' : 'button');
+		const status = this._indicatorStatus(host, settings);
+		const {label, description} = status;
 
-		indicator.className = `sg-indicator ${severity === null ? 'sg-severity-ok' : `sg-severity-${severity}`}`;
-		indicator.dataset.severity = severity === null ? 'ok' : String(severity);
+		indicator.className = `sg-indicator ${status.className}`;
+		indicator.dataset.severity = status.value;
 		indicator.dataset.hostid = host.id;
-		if (settings.patterns && severity !== null) {
+		if (status.color) {
+			indicator.style.backgroundColor = status.color;
+		}
+		if (status.pattern) {
 			indicator.classList.add('sg-pattern');
 		}
 		if (Number(settings.shape) === 1) {
@@ -341,8 +366,8 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 			this._selectHost(String(host.id));
 		});
 
-		if (canOpenProblems) {
-			indicator.href = this._problemsUrl([host.id], settings);
+		if (url !== null) {
+			indicator.href = url;
 			indicator.target = '_blank';
 			indicator.rel = 'noopener noreferrer';
 		}
@@ -408,6 +433,12 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 		window.removeEventListener('resize', dismiss);
 		document.removeEventListener('keydown', dismissOnEscape);
 		this._indicatorPreview = null;
+	}
+
+	_navigationUrl(hostids, settings) {
+		return settings.can_open_problems && settings.open_problems !== false
+			? this._problemsUrl(hostids, settings)
+			: null;
 	}
 
 	_problemsUrl(hostids, settings) {

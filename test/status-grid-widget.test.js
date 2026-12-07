@@ -5,6 +5,7 @@ const {chromium} = require('playwright');
 
 const modulePath = path.join(__dirname, '../modules/zabbix_host_status_grid');
 const triggerModulePath = path.join(__dirname, '../modules/zabbix_trigger_status_grid');
+const itemModulePath = path.join(__dirname, '../modules/zabbix_item_status_grid');
 const manifest = require('../modules/zabbix_host_status_grid/manifest.json');
 let browser;
 let page;
@@ -46,7 +47,8 @@ test.beforeEach(async () => {
 	await page.addScriptTag({content: `
 		window.broadcasts = [];
 		window.referred = false;
-		window.CWidgetsData = {DATA_TYPE_HOST_ID: '_hostid', DATA_TYPE_HOST_IDS: '_hostids'};
+		window.CWidgetsData = {DATA_TYPE_HOST_ID: '_hostid', DATA_TYPE_HOST_IDS: '_hostids',
+			DATA_TYPE_ITEM_ID: '_itemid', DATA_TYPE_ITEM_IDS: '_itemids'};
 		window.CWidget = class {
 			onInitialize() {}
 			onResize() {}
@@ -435,4 +437,88 @@ test('trigger renderer loads independently of the Host module', async () => {
 		await page.addScriptTag({path: path.join(triggerModulePath, 'assets/js', file)});
 	}
 	assert.equal(await page.evaluate(() => new CWidgetZabbixTriggerStatusGrid()._labels().root), 'Triggers');
+});
+
+test('item problem mode shows unknowns, links related triggers and publishes item and host', async () => {
+	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.js')});
+	const items = [
+		{id: '101', name: 'one: CPU', hostids: ['11'], triggerids: ['201', '202'], status: 'problem',
+			severity: 4, rank: 6, problem: 'CPU high', details: 'Value: 90 (1m ago)', tags: [{tag: 'scope', value: 'prod'}]},
+		{id: '102', name: 'two: Disk', hostids: ['12'], triggerids: [], status: 'unknown',
+			severity: null, rank: 1, details: 'No recent value', tags: [{tag: 'scope', value: 'prod'}]}
+	];
+	await page.evaluate(({settings, items}) => {
+		window.widget = new CWidgetZabbixItemStatusGrid();
+		widget.onInitialize();
+		widget._body = document.querySelector('.widget-body');
+		widget._lastResponse = {hosts: items, settings};
+		widget._render(widget._lastResponse);
+	}, {settings: {...settings, mode: 0, tag_keys: 'scope', show_counts: true,
+		problem_tags: [{tag: 'scope', operator: 1, value: 'availability'}]}, items});
+	const problem = page.locator('.sg-indicator[data-itemid="101"]');
+	const unknown = page.locator('.sg-indicator[data-itemid="102"]');
+	assert.equal(await unknown.evaluate((el) => el.tagName), 'BUTTON');
+	assert.ok(await unknown.evaluate((el) => el.classList.contains('sg-severity-unknown')));
+	assert.match(await unknown.getAttribute('aria-label'), /Unknown - No recent value/);
+	assert.equal(await page.locator('.sg-legend-item').count(), 8);
+	assert.equal(await page.locator('.sg-count').first().innerText(), '2 items');
+	const url = new URL(await problem.getAttribute('href'));
+	assert.deepEqual(url.searchParams.getAll('triggerids[]'), ['201', '202']);
+	assert.equal(url.searchParams.get('tags[0][value]'), 'availability');
+	const cardUrl = new URL(await page.locator('.sg-group-link').first().getAttribute('href'));
+	assert.deepEqual(cardUrl.searchParams.getAll('triggerids[]'), ['201', '202']);
+	await unknown.click();
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)),
+		{_hostid: ['12'], _hostids: ['12'], _itemid: ['102'], _itemids: ['102']});
+	await page.evaluate(() => widget.onResize());
+	assert.equal(await page.locator('.sg-indicator[data-itemid="102"]').getAttribute('aria-pressed'), 'true');
+});
+
+test('item threshold mode colors values, marks unknown and links to item history', async () => {
+	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.js')});
+	const items = [
+		{id: '101', name: 'one: CPU', hostids: ['11'], triggerids: [], status: 'threshold',
+			severity: null, rank: 3, color: '#AABBCC', threshold_label: '80', details: 'Value: 90 (1m ago)',
+			tags: [{tag: 'scope', value: 'prod'}]},
+		{id: '102', name: 'two: Disk', hostids: ['12'], triggerids: [], status: 'unknown',
+			severity: null, rank: 1, details: 'Non-numeric item', tags: [{tag: 'scope', value: 'prod'}]}
+	];
+	await page.evaluate(({settings, items}) => {
+		window.widget = new CWidgetZabbixItemStatusGrid();
+		widget.onInitialize();
+		widget._body = document.querySelector('.widget-body');
+		widget._lastResponse = {hosts: items, settings};
+		widget._render(widget._lastResponse);
+	}, {settings: {...settings, mode: 1, tag_keys: 'scope', can_open_history: true,
+		thresholds: [{threshold: '80', color: 'AABBCC'}]}, items});
+	const item = page.locator('.sg-indicator[data-itemid="101"]');
+	assert.equal(await item.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(170, 187, 204)');
+	assert.equal(await page.locator('.sg-group[data-level="0"] .sg-group-severity').first()
+		.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(170, 187, 204)');
+	const url = new URL(await item.getAttribute('href'));
+	assert.equal(url.pathname, '/history.php');
+	assert.equal(url.searchParams.get('action'), 'showvalues');
+	assert.deepEqual(url.searchParams.getAll('itemids[]'), ['101']);
+	assert.deepEqual(new URL(await page.locator('.sg-group-link').first().getAttribute('href'))
+		.searchParams.getAll('itemids[]').sort(), ['101', '102']);
+	assert.match(await page.locator('.sg-legend').innerText(), /At or above 80/);
+	await item.hover();
+	assert.match(await page.locator('.sg-indicator-preview-status').innerText(), /Value: 90/);
+	await page.evaluate(() => {
+		widget._lastResponse.settings.can_open_history = false;
+		widget._render(widget._lastResponse);
+	});
+	assert.equal(await page.locator('a.sg-indicator').count(), 0);
+});
+
+test('item renderer loads independently of the Host module', async () => {
+	await page.goto('http://widget.test/dashboard');
+	await page.addScriptTag({content: `
+		window.CWidget = class {};
+		window.t = (value) => value;
+	`});
+	for (const file of ['status-grid-model.js', 'class.widget.js', 'class.item.js']) {
+		await page.addScriptTag({path: path.join(itemModulePath, 'assets/js', file)});
+	}
+	assert.equal(await page.evaluate(() => new CWidgetZabbixItemStatusGrid()._labels().root), 'Items');
 });
