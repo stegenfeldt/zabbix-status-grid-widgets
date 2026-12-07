@@ -75,17 +75,6 @@ class CWidgetZabbixStatusGrid extends CWidget {
 		));
 		content.style.setProperty('--sg-max-columns', String(maxColumns));
 
-		const summary = document.createElement('div');
-		summary.className = 'sg-summary';
-		summary.textContent = t('Showing %1$s of %2$s indicators.')
-			.replace('%1$s', String(limited.displayed))
-			.replace('%2$s', String(limited.total));
-
-		const overview = document.createElement('div');
-		overview.className = 'sg-overview';
-		overview.appendChild(summary);
-		content.appendChild(overview);
-
 		if (response.source_truncated) {
 			const warning = document.createElement('div');
 			warning.className = 'sg-warning';
@@ -101,7 +90,7 @@ class CWidgetZabbixStatusGrid extends CWidget {
 		}
 		else {
 			if (settings.show_legend !== false) {
-				overview.appendChild(this._renderLegend());
+				content.appendChild(this._renderLegend());
 			}
 			content.appendChild(this._renderNode(limited.tree, settings, true));
 
@@ -112,6 +101,13 @@ class CWidgetZabbixStatusGrid extends CWidget {
 				content.appendChild(warning);
 			}
 		}
+
+		const summary = document.createElement('div');
+		summary.className = 'sg-summary';
+		summary.textContent = t('Showing %1$s of %2$s indicators.')
+			.replace('%1$s', String(limited.displayed))
+			.replace('%2$s', String(limited.total));
+		content.appendChild(summary);
 
 		root.replaceChildren(content);
 	}

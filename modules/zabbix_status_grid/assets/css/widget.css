@@ -6,6 +6,10 @@
 	--sg-color-information: var(--severity-color-info-bg, #1976d2);
 	--sg-color-notclassified: var(--severity-color-na-bg, #757575);
 	--sg-color-ok: var(--severity-color-normal-bg, #2e7d32);
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	min-height: 100%;
 	padding: 10px;
 }
 
@@ -13,17 +17,10 @@
 	container-name: sg-content;
 	container-type: inline-size;
 	display: flex;
+	flex: 1 0 auto;
 	flex-direction: column;
 	gap: 12px;
 	min-width: 0;
-}
-
-.sg-overview {
-	align-items: center;
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px 16px;
-	justify-content: space-between;
 }
 
 .sg-summary,
@@ -33,7 +30,7 @@
 }
 
 .sg-summary {
-	flex: 0 0 auto;
+	margin-top: auto;
 }
 
 .sg-warning {
@@ -53,7 +50,6 @@
 
 .sg-legend {
 	display: flex;
-	flex: 1 1 32rem;
 	flex-wrap: wrap;
 	gap: 8px 14px;
 	justify-content: flex-end;

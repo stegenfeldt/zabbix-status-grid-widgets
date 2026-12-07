@@ -117,6 +117,36 @@ test('legend is shown by default and can be hidden without hiding the summary', 
 	assert.equal(await page.locator('.sg-legend-item').count(), 7);
 });
 
+test('summary sits in the footer below host counts and remains reachable when content overflows', async () => {
+	await page.addStyleTag({content: 'footer { min-width: 1200px; padding: 55px 10px 10px; }'});
+	await page.locator('.widget-body').evaluate((el) => {
+		el.style.height = '600px';
+		el.style.overflowY = 'auto';
+	});
+	await render({show_counts: true});
+	const summary = page.locator('.sg-content > .sg-summary');
+	assert.equal(await summary.innerText(), 'Showing 2 of 2 indicators.');
+	assert.equal(await page.locator('.sg-root-group > .sg-group-heading .sg-count').innerText(), '2 hosts');
+	let positions = await page.evaluate(() => {
+		const body = document.querySelector('.widget-body').getBoundingClientRect();
+		const group = document.querySelector('.sg-root-group').getBoundingClientRect();
+		const footer = document.querySelector('.sg-summary').getBoundingClientRect();
+		return {body: body.toJSON(), group: group.toJSON(), footer: footer.toJSON()};
+	});
+	assert.ok(positions.footer.top >= positions.group.bottom);
+	assert.ok(positions.body.bottom - positions.footer.bottom <= 11);
+
+	await page.locator('.widget-body').evaluate((el) => { el.style.height = '100px'; });
+	await summary.scrollIntoViewIfNeeded();
+	positions = await page.evaluate(() => ({
+		body: document.querySelector('.widget-body').getBoundingClientRect().toJSON(),
+		footer: document.querySelector('.sg-summary').getBoundingClientRect().toJSON()
+	}));
+	assert.ok(positions.footer.bottom <= positions.body.bottom);
+	await render({show_legend: false}, []);
+	assert.equal(await summary.innerText(), 'Showing 0 of 0 indicators.');
+});
+
 test('OK color overrides the inherited color for indicators, groups, legend and preview', async () => {
 	await page.locator('.sg-root').evaluate((el) => {
 		el.style.setProperty('--severity-color-normal-bg', '#123456');
