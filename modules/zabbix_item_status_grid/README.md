@@ -37,6 +37,9 @@ without them, clicking an indicator only selects it. Large card links can
 exceed URL-length limits. Indicator selection publishes the item and its host
 as dashboard data sources.
 
+When creating dashboards through the API, give the Item grid widget a
+`reference` field so other widgets can use it as an item or host source.
+
 Existing widgets retain their navigation behavior: disabled navigation becomes
 Select only; otherwise related-problem widgets open Problems and threshold
 widgets open History.

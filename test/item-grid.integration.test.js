@@ -128,7 +128,8 @@ test('Item grid filters, related problems and thresholds', {
 		const widgets = cases.map(([name, fields], index) => ({
 			type: 'zabbix_item_status_grid', name, x: (index % 3) * 24,
 			y: Math.floor(index / 3) * 7, width: 24, height: 7,
-			fields: [{type: 1, name: 'item_name', value: `${prefix} *`}, ...fields]
+			fields: [{type: 1, name: 'item_name', value: `${prefix} *`}, ...fields,
+				...(name === 'Thresholds select' ? [{type: 1, name: 'reference', value: 'ITGRD'}] : [])]
 		}));
 		for (const [type, name] of [
 			['zabbix_status_grid', 'Host grid'],
@@ -138,6 +139,15 @@ test('Item grid filters, related problems and thresholds', {
 			widgets.push({type, name, x: (index % 3) * 24, y: Math.floor(index / 3) * 7,
 				width: 24, height: 7, fields: [{type: 0, name: 'max_hosts', value: 2}]});
 		}
+		{
+			const index = widgets.length;
+			widgets.push({type: 'svggraph', name: 'Linked graph', x: (index % 3) * 24,
+				y: Math.floor(index / 3) * 7, width: 24, height: 7, fields: [
+					{type: 1, name: 'ds.0.itemids.0._reference', value: 'ITGRD._itemid'},
+					{type: 1, name: 'ds.0.color.0', value: '0080FF'},
+					{type: 0, name: 'ds.0.dataset_type', value: 0}
+				]});
+		}
 		const dashboard = await api('dashboard.create', {
 			name: `Temporary item grid test ${suffix}`, pages: [{widgets}]
 		});
@@ -145,11 +155,16 @@ test('Item grid filters, related problems and thresholds', {
 		browser = await chromium.launch({headless: true});
 		const page = await browser.newPage({viewport: {width: 1600, height: 1000}});
 		const responses = new Map();
+		const graphResponses = [];
 		const errors = [];
 		page.on('pageerror', (error) => errors.push(error.message));
 		const captureResponse = (response) => {
 			if (/widget\.zabbix_(?:item_status|trigger_status|status)_grid\.view/.test(response.url())) {
 				response.json().then((data) => responses.set(data.name, data),
+					(error) => errors.push(error.message));
+			}
+			else if (response.url().includes('widget.svggraph.view')) {
+				response.json().then((data) => graphResponses.push(data),
 					(error) => errors.push(error.message));
 			}
 		};
@@ -159,7 +174,7 @@ test('Item grid filters, related problems and thresholds', {
 		await page.locator('[name=password]').fill(password);
 		await page.locator('[name=enter]').click();
 		await page.goto(new URL(`zabbix.php?action=dashboard.view&dashboardid=${dashboardId}`, baseUrl).href);
-		await until(() => responses.size === widgets.length, 30000);
+		await until(() => responses.size === widgets.length - 1 && graphResponses.length > 0, 30000);
 		page.off('response', captureResponse);
 
 		const item = (name, index) => {
@@ -207,6 +222,13 @@ test('Item grid filters, related problems and thresholds', {
 		const widget = (name) => page.locator('.dashboard-grid-widget')
 			.filter({has: page.getByText(name, {exact: true})});
 		const itemIndicator = (name) => widget(name).locator(`.sg-indicator[data-itemid="${ids[2]}"]`);
+		await until(() => graphResponses.some((response) =>
+			!response.messages?.length && response.body.includes(prefix)), 30000);
+		const graphUpdate = page.waitForResponse((response) => response.url().includes('widget.svggraph.view'));
+		await itemIndicator('Thresholds select').click();
+		const graphData = await (await graphUpdate).json();
+		assert.deepEqual(graphData.messages ?? [], []);
+		assert.ok(graphData.body.includes(`${prefix} between`));
 		const numericUrl = new URL(await itemIndicator('Problems to history').getAttribute('href'));
 		assert.equal(numericUrl.pathname, '/history.php');
 		assert.equal(numericUrl.searchParams.get('action'), 'showgraph');
