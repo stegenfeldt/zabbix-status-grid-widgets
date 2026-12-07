@@ -237,3 +237,231 @@ test('Trigger name patterns filter before the source limit', {
 		await api('dashboard.delete', dashboard.dashboardids);
 	}
 });
+
+test('Host tag filters and appearance defaults work in both grids', {
+	skip: !baseUrl || !token || !user || !password,
+	timeout: 120000
+}, async () => {
+	const direct = {tag: 'simulation', operator: 1, value: 'true'};
+	const inherited = {tag: 'component', operator: 1, value: 'simulated-server'};
+	const conditions = [
+		{tag: 'role', operator: 1, value: 'web'},
+		{tag: 'sim-dc', operator: 1, value: '2'}
+	];
+	const taggedHosts = await api('host.get', {
+		output: ['hostid'], monitored_hosts: true, with_monitored_triggers: true,
+		tags: [direct], selectHostGroups: ['groupid', 'name']
+	});
+	assert.ok(taggedHosts.length);
+	const group = taggedHosts.find((host) => host.hostgroups.length)?.hostgroups[0];
+	assert.ok(group);
+	const allGroups = await api('hostgroup.get', {output: ['groupid', 'name']});
+	const subgroups = allGroups.filter((item) => item.name === group.name
+		|| item.name.startsWith(`${group.name}/`)).map((item) => item.groupid);
+	const cases = [
+		{name: 'Unfiltered', tags: []},
+		{name: 'Direct tags', tags: [direct]},
+		{name: 'Template tags', tags: [inherited]},
+		{name: 'Missing tags', tags: [{tag: 'no-such-host-tag-992211', operator: 4, value: ''}]},
+		{name: 'Exclude template tag', tags: [{tag: 'component', operator: 3, value: 'simulated-server'}]},
+		{name: 'All tags', tags: conditions},
+		{name: 'Any tags', tags: conditions, evaltype: 2},
+		{name: 'Group and name', tags: [direct], groupids: [group.groupid], triggerName: '*memory*'}
+	];
+	const tagFields = (tags) => tags.flatMap((tag, index) => [
+		{type: 1, name: `host_tags.${index}.tag`, value: tag.tag},
+		{type: 0, name: `host_tags.${index}.operator`, value: tag.operator},
+		{type: 1, name: `host_tags.${index}.value`, value: tag.value}
+	]);
+	const widgets = cases.map((entry, index) => ({
+		type: 'zabbix_trigger_status_grid', name: entry.name, x: (index % 3) * 24,
+		y: Math.floor(index / 3) * 10, width: 24, height: 10,
+		fields: [
+			{type: 0, name: 'max_hosts', value: 5},
+			...tagFields(entry.tags),
+			...(entry.evaltype ? [{type: 0, name: 'host_tags_evaltype', value: entry.evaltype}] : []),
+			...(entry.groupids ?? []).map((id, i) => ({type: 2, name: `groupids.${i}`, value: id})),
+			...(entry.triggerName ? [{type: 1, name: 'trigger_name', value: entry.triggerName}] : [])
+		]
+	}));
+	for (const [name, type, fields] of [
+		['Host defaults', 'zabbix_status_grid', []],
+		['Host overrides', 'zabbix_status_grid', [
+			{type: 0, name: 'size', value: 32}, {type: 1, name: 'ok_color', value: 'AABBCC'}
+		]],
+		['Trigger overrides', 'zabbix_trigger_status_grid', [
+			{type: 0, name: 'size', value: 6}, {type: 1, name: 'ok_color', value: '123456'}
+		]],
+		['Inherited OK color', 'zabbix_trigger_status_grid', [{type: 1, name: 'ok_color', value: ''}]]
+	]) {
+		const index = widgets.length;
+		widgets.push({type, name, x: (index % 3) * 24, y: Math.floor(index / 3) * 10,
+			width: 24, height: 10, fields: [{type: 0, name: 'max_hosts', value: 5}, ...fields]});
+	}
+	const dashboard = await api('dashboard.create', {
+		name: 'Temporary host tag and grid defaults test', pages: [{widgets}]
+	});
+	let browser;
+	try {
+		browser = await chromium.launch({headless: true});
+		const page = await browser.newPage({viewport: {width: 1600, height: 1000}});
+		const responses = new Map();
+		const errors = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		page.on('response', async (response) => {
+			if (response.url().includes('widget.zabbix_status_grid.view')
+					|| response.url().includes('widget.zabbix_trigger_status_grid.view')) {
+				const data = await response.json();
+				responses.set(data.name, data);
+			}
+		});
+		await page.goto(baseUrl);
+		await page.locator('[name=name]').fill(user);
+		await page.locator('[name=password]').fill(password);
+		await page.locator('[name=enter]').click();
+		await page.goto(new URL(`zabbix.php?action=dashboard.view&dashboardid=${dashboard.dashboardids[0]}`, baseUrl).href);
+		const deadline = Date.now() + 30000;
+		while (responses.size < widgets.length && Date.now() < deadline) {
+			await page.waitForTimeout(100);
+		}
+		assert.equal(responses.size, widgets.length);
+		for (const entry of cases) {
+			const hosts = entry.tags.length ? await api('host.get', {
+				output: ['hostid'], monitored_hosts: true, with_monitored_triggers: true,
+				groupids: entry.groupids ? subgroups : null, inheritedTags: true,
+				tags: entry.tags, evaltype: entry.evaltype ?? 0
+			}) : null;
+			const expected = hosts && !hosts.length ? [] : await api('trigger.get', {
+				output: ['triggerid'], monitored: true, sortfield: 'triggerid', limit: 6,
+				...(hosts ? {hostids: hosts.map((host) => host.hostid)} : {}),
+				...(entry.groupids ? {groupids: subgroups} : {}),
+				...(entry.triggerName ? {search: {description: entry.triggerName}, searchWildcardsEnabled: true} : {})
+			});
+			const actual = responses.get(entry.name);
+			assert.deepEqual(actual.hosts.map((host) => host.id), expected.slice(0, 5).map((trigger) => trigger.triggerid));
+			assert.equal(actual.source_truncated, expected.length > 5);
+		}
+		assert.equal(responses.get('Missing tags').hosts.length, 0);
+		assert.ok(responses.get('Direct tags').hosts.length);
+		assert.ok(responses.get('Template tags').hosts.length);
+		const directTemplateTags = await api('host.get', {
+			output: ['hostid'], monitored_hosts: true, with_monitored_triggers: true, tags: [inherited]
+		});
+		const allTemplateTags = await api('host.get', {
+			output: ['hostid'], monitored_hosts: true, with_monitored_triggers: true,
+			tags: [inherited], inheritedTags: true
+		});
+		const directIds = new Set(directTemplateTags.map((host) => host.hostid));
+		const templateOnly = allTemplateTags.filter((host) => !directIds.has(host.hostid));
+		assert.ok(templateOnly.length);
+		const templateOnlyTriggers = await api('trigger.get', {
+			output: ['triggerid'], monitored: true, hostids: templateOnly.map((host) => host.hostid), limit: 1
+		});
+		assert.ok(templateOnlyTriggers.length);
+		assert.deepEqual([responses.get('Unfiltered').settings.size, responses.get('Unfiltered').settings.ok_color],
+			[24, '9CCC65']);
+		assert.deepEqual([responses.get('Host defaults').settings.size, responses.get('Host defaults').settings.ok_color],
+			[24, '9CCC65']);
+		assert.deepEqual([responses.get('Host overrides').settings.size, responses.get('Host overrides').settings.ok_color],
+			[32, 'AABBCC']);
+		assert.deepEqual([responses.get('Trigger overrides').settings.size, responses.get('Trigger overrides').settings.ok_color],
+			[6, '123456']);
+		assert.equal(responses.get('Inherited OK color').settings.ok_color, '');
+		assert.deepEqual(errors, []);
+
+		await page.getByRole('button', {name: 'Edit dashboard'}).click();
+		const widget = page.locator('.dashboard-grid-widget').filter({has: page.getByText('Direct tags', {exact: true})});
+		await widget.getByRole('button', {name: 'Edit widget settings'}).click();
+		await page.getByText('Host tags', {exact: true}).waitFor();
+		assert.equal(await page.locator('[name="host_tags[0][tag]"]').inputValue(), 'simulation');
+	}
+	finally {
+		if (browser) {
+			await browser.close();
+		}
+		await api('dashboard.delete', dashboard.dashboardids);
+	}
+});
+
+test('Host tag filtering accepts either host of a multi-host trigger', {
+	skip: !baseUrl || !token || !user || !password,
+	timeout: 120000
+}, async () => {
+	const hosts = await api('host.get', {
+		output: ['hostid', 'host'], monitored_hosts: true,
+		tags: [{tag: 'simulation-host', operator: 4, value: ''}], selectTags: ['tag', 'value']
+	});
+	const items = await api('item.get', {
+		output: ['hostid', 'key_'], hostids: hosts.map((host) => host.hostid), monitored: true,
+		filter: {key_: 'sim.clock', value_type: 3}
+	});
+	const itemHosts = new Set(items.map((item) => item.hostid));
+	const selected = hosts.filter((host) => itemHosts.has(host.hostid)
+		&& /^[a-zA-Z0-9._-]+$/.test(host.host)).slice(0, 2);
+	assert.equal(selected.length, 2);
+	const name = `Temporary multi-host grid test ${Date.now()}`;
+	let triggerId;
+	let dashboardId;
+	let browser;
+	try {
+		const trigger = await api('trigger.create', {
+			description: name,
+			expression: selected.map((host) => `last(/${host.host}/sim.clock)<0`).join(' and ')
+		});
+		triggerId = trigger.triggerids[0];
+		const values = selected.map((host) => host.tags.find((tag) => tag.tag === 'simulation-host').value);
+		const dashboard = await api('dashboard.create', {
+			name: 'Temporary multi-host grid test',
+			pages: [{widgets: [...values, 'no-such-host-992211'].map((value, index) => ({
+				type: 'zabbix_trigger_status_grid', name: `Host ${index}`, x: index * 24, y: 0,
+				width: 24, height: 10, fields: [
+					{type: 1, name: 'trigger_name', value: name},
+					{type: 1, name: 'host_tags.0.tag', value: 'simulation-host'},
+					{type: 0, name: 'host_tags.0.operator', value: 1},
+					{type: 1, name: 'host_tags.0.value', value}
+				]
+			}))}]
+		});
+		dashboardId = dashboard.dashboardids[0];
+		browser = await chromium.launch({headless: true});
+		const page = await browser.newPage();
+		const responses = new Map();
+		page.on('response', async (response) => {
+			if (response.url().includes('widget.zabbix_trigger_status_grid.view')) {
+				const data = await response.json();
+				responses.set(data.name, data);
+			}
+		});
+		await page.goto(baseUrl);
+		await page.locator('[name=name]').fill(user);
+		await page.locator('[name=password]').fill(password);
+		await page.locator('[name=enter]').click();
+		await page.goto(new URL(`zabbix.php?action=dashboard.view&dashboardid=${dashboardId}`, baseUrl).href);
+		const deadline = Date.now() + 30000;
+		while (responses.size < 3 && Date.now() < deadline) {
+			await page.waitForTimeout(100);
+		}
+		assert.equal(responses.size, 3);
+		for (const name of ['Host 0', 'Host 1']) {
+			assert.deepEqual(responses.get(name).hosts.map((item) => item.id), [triggerId]);
+			assert.deepEqual(responses.get(name).hosts[0].hostids.sort(),
+				selected.map((host) => host.hostid).sort());
+		}
+		assert.equal(responses.get('Host 2').hosts.length, 0);
+	}
+	finally {
+		if (browser) {
+			await browser.close();
+		}
+		try {
+			if (dashboardId) {
+				await api('dashboard.delete', [dashboardId]);
+			}
+		}
+		finally {
+			if (triggerId) {
+				await api('trigger.delete', [triggerId]);
+			}
+		}
+	}
+});

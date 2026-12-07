@@ -31,10 +31,10 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'show_counts' => !empty($fields['show_counts']),
 			'show_legend' => !array_key_exists('show_legend', $fields) || !empty($fields['show_legend']),
 			'open_problems' => !array_key_exists('open_problems', $fields) || !empty($fields['open_problems']),
-			'ok_color' => (string) ($fields['ok_color'] ?? ''),
+			'ok_color' => (string) ($fields['ok_color'] ?? '9CCC65'),
 			'patterns' => !array_key_exists('patterns', $fields) || !empty($fields['patterns']),
 			'shape' => (int) ($fields['shape'] ?? 0),
-			'size' => max(4, min(128, (int) ($fields['size'] ?? 14))),
+			'size' => max(4, min(128, (int) ($fields['size'] ?? 24))),
 			'max_hosts' => $limit,
 			'max_columns' => max(1, min(8, (int) ($fields['max_columns'] ?? 4))),
 			'can_open_problems' => $this->checkAccess(CRoleHelper::UI_MONITORING_PROBLEMS)
@@ -55,6 +55,22 @@ class WidgetView extends CControllerDashboardWidgetView {
 		if (!empty($fields['groupids'])) {
 			$params['groupids'] = getSubGroups($fields['groupids']);
 		}
+		$has_matching_hosts = true;
+		if (!empty($fields['host_tags'])) {
+			$matching_hosts = API::Host()->get([
+				'output' => ['hostid'],
+				'groupids' => $params['groupids'] ?? null,
+				'monitored_hosts' => true,
+				'with_monitored_triggers' => true,
+				'evaltype' => (int) ($fields['host_tags_evaltype'] ?? TAG_EVAL_TYPE_AND_OR),
+				'tags' => $fields['host_tags'],
+				'inheritedTags' => true
+			]);
+			$has_matching_hosts = (bool) $matching_hosts;
+			if ($has_matching_hosts) {
+				$params['hostids'] = array_column($matching_hosts, 'hostid');
+			}
+		}
 		$trigger_name = (string) ($fields['trigger_name'] ?? '');
 		if ($trigger_name !== '' && $trigger_name !== '*') {
 			$params['search'] = ['description' => $trigger_name];
@@ -64,7 +80,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$params['selectItems'] = ['itemid'];
 		}
 
-		$triggers = API::Trigger()->get($params);
+		$triggers = $has_matching_hosts ? API::Trigger()->get($params) : [];
 		$source_truncated = count($triggers) > $limit;
 		if ($source_truncated) {
 			$triggers = array_slice($triggers, 0, $limit, true);

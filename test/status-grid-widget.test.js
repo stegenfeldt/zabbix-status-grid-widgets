@@ -229,7 +229,7 @@ test('indicator selection broadcasts without navigation when navigation is disab
 	assert.equal(await page.locator('.sg-group-link').count(), 0);
 	const buttons = page.locator('button.sg-indicator');
 	assert.equal(await buttons.count(), 2);
-	assert.equal((await buttons.first().boundingBox()).width, 14);
+	assert.equal((await buttons.first().boundingBox()).width, 24);
 	await buttons.first().focus();
 	await page.keyboard.press('Enter');
 	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['1'], _hostids: ['1']});

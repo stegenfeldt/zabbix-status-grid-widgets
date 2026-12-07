@@ -34,7 +34,8 @@ To run the optional live Trigger grid tests, set `ZABBIX_GRID_TEST_URL`
 `ZABBIX_GRID_TEST_PASSWORD`, then run
 `node --test test/trigger-grid.integration.test.js`. Use a development
 instance with host, template and item tags and several monitored triggers
-containing "memory". The tests create and delete temporary dashboards.
+containing "memory". The tests create and delete temporary dashboards and a
+multi-host trigger using existing `sim.clock` items.
 
 The package command creates
 `dist/zabbix-status-grid-1.0.0-rc.2.zip`. It contains the license, changelog and
@@ -81,7 +82,7 @@ so existing dashboard configurations remain compatible.
   color. Hovering or focusing an indicator shows an enlarged status preview,
   the host name and top problem.
 - **Show legend** controls the severity legend (shown by default).
-  **Advanced configuration → OK color** can override the default OK color.
+  **Advanced configuration → OK color** defaults to `#9CCC65` and can be changed.
 - **Advanced configuration → Hover text** controls the preview label and
   defaults to `{HOST.NAME}`. It supports the host, interface and inventory
   macros available to the Top hosts text column, user macros and macro
@@ -102,9 +103,12 @@ so existing dashboard configurations remain compatible.
 - Severity sorting is applied within groups. Large host groups are
   virtualized; the configurable indicator cap defaults to Zabbix's **Limit for
   search and filter results** GUI setting.
-- **Indicator size** supports 4–128 pixels and reflows indicators to fit their
-  available width.
+- **Indicator size** defaults to 24 pixels, supports 4–128 pixels and reflows
+  indicators to fit their available width.
 - Refresh runs at the Zabbix widget's 60-second default.
+
+Existing widgets without explicit size or OK color values adopt these defaults;
+saved overrides remain.
 
 ## Project information
 

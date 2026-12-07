@@ -5,8 +5,10 @@ dashboard viewer. Group indicators by ordered tag keys. By default, grouping use
 trigger tags plus tags from associated hosts, their linked templates and
 trigger items. Disable **Include host, template and item tags in grouping** to
 use trigger tags alone. Multiple values follow the existing duplicate-indicator
-setting. Host groups and trigger tags filter the source; the trigger tag filter
-does not include host, template or item tags. Problem tags filter active
+setting. Host groups, host tags and trigger tags filter the source before the
+indicator limit. Host tags include linked-template tags; a multi-host trigger
+matches when any associated host matches the host-group and host-tag filters.
+Trigger tag filtering uses trigger tags only. Problem tags filter active
 problems used for status. The highest matching problem severity sets the color;
 no matching problem appears as OK.
 
@@ -20,6 +22,9 @@ The layout supports responsive columns, nested cards, a configurable legend,
 indicator appearance and hover previews. The indicator limit defaults to
 Zabbix's GUI search and filter limit. The widget warns when this source limit
 truncates results.
+
+Indicator size defaults to 24 pixels and OK color to `#9CCC65`. Existing
+widgets without explicit values adopt these defaults; saved overrides remain.
 
 Click an indicator or card to open Problems filtered to the displayed triggers
 and configured problem tags. Disable navigation to select without opening

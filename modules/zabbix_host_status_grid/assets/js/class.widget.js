@@ -240,7 +240,7 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 	_renderHostList(hosts, settings) {
 		const list = document.createElement('div');
 		list.className = 'sg-host-list';
-		list.style.setProperty('--sg-size', `${Number(settings.size) || 14}px`);
+		list.style.setProperty('--sg-size', `${Number(settings.size) || 24}px`);
 
 		if (hosts.length > 80) {
 			list.classList.add('sg-host-list-virtual');
@@ -261,7 +261,7 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 	}
 
 	_renderHostWindow(list, hosts, settings) {
-		const size = Number(settings.size) || 14;
+		const size = Number(settings.size) || 24;
 		const gap = 4;
 		const columns = Math.max(1, Math.floor((list.clientWidth + gap) / (size + gap)));
 		const rowHeight = size + gap;
@@ -318,7 +318,7 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 			indicator.classList.add('sg-circle');
 		}
 
-		indicator.style.setProperty('--sg-size', `${Number(settings.size) || 14}px`);
+		indicator.style.setProperty('--sg-size', `${Number(settings.size) || 24}px`);
 		const hoverText = host.hover_text ?? host.name;
 		const statusText = `${host.name}: ${label}${description}`;
 		indicator.setAttribute('aria-label', hoverText && hoverText !== host.name

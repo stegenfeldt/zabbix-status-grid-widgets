@@ -10,6 +10,11 @@ Notable changes are recorded here. The format follows
 
 - Include host, linked-template and item tags in Trigger grid grouping by default.
 - Filter Trigger grid indicators by a wildcard trigger-name pattern.
+- Filter Trigger grid indicators by host and linked-template tags.
+
+### Changed
+
+- Default indicator size to 24 pixels and OK color to `#9CCC65`.
 
 ## 1.0.0-rc.2 - 2026-12-07
 

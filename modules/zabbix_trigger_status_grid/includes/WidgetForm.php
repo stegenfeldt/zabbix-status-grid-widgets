@@ -18,6 +18,11 @@ class WidgetForm extends CWidgetForm {
 	public function addFields(): self {
 		return $this
 			->addField(new CWidgetFieldMultiSelectGroup('groupids', _('Host groups')))
+			->addField((new CWidgetFieldRadioButtonList('host_tags_evaltype', _('Host tags'), [
+				TAG_EVAL_TYPE_AND_OR => _('And/Or'),
+				TAG_EVAL_TYPE_OR => _('Or')
+			]))->setDefault(TAG_EVAL_TYPE_AND_OR))
+			->addField(new CWidgetFieldTags('host_tags'))
 			->addField(new CWidgetFieldTextBox('trigger_name', _('Trigger name pattern')))
 			->addField(new CWidgetFieldTextBox('tag_keys', _('Trigger tag keys (in layer order)')))
 			->addField((new CWidgetFieldCheckBox('include_inherited_tags',
@@ -39,13 +44,13 @@ class WidgetForm extends CWidgetForm {
 			->addField((new CWidgetFieldCheckBox('show_legend', _('Show legend')))->setDefault(1))
 			->addField((new CWidgetFieldCheckBox('open_problems', _('Open Problems when clicked')))->setDefault(1))
 			->addField((new CWidgetFieldTextArea('hover_text', _('Hover text')))->setDefault('{HOST.NAME}: {TRIGGER.NAME}'))
-			->addField((new CWidgetFieldColor('ok_color', _('OK color')))->allowInherited())
+			->addField((new CWidgetFieldColor('ok_color', _('OK color')))->allowInherited()->setDefault('9CCC65'))
 			->addField((new CWidgetFieldCheckBox('patterns', _('Use pattern overlays')))->setDefault(1))
 			->addField((new CWidgetFieldSelect('shape', _('Indicator shape'), [
 				0 => _('Square'),
 				1 => _('Circle')
 			]))->setDefault(0))
-			->addField((new CWidgetFieldIntegerBox('size', _('Indicator size'), 4, 128))->setDefault(14))
+			->addField((new CWidgetFieldIntegerBox('size', _('Indicator size'), 4, 128))->setDefault(24))
 			->addField((new CWidgetFieldIntegerBox('max_hosts', _('Maximum indicators'), 1, 999999))
 				->setDefault((int) CSettingsHelper::get(CSettingsHelper::SEARCH_LIMIT)))
 			->addField((new CWidgetFieldIntegerBox('max_columns', _('Maximum columns'), 1, 8))->setDefault(4));

@@ -63,7 +63,7 @@ class WidgetForm extends CWidgetForm {
 					->setDefault('{HOST.NAME}')
 			)
 			->addField(
-				(new CWidgetFieldColor('ok_color', _('OK color')))->allowInherited()
+				(new CWidgetFieldColor('ok_color', _('OK color')))->allowInherited()->setDefault('9CCC65')
 			)
 			->addField(
 				(new CWidgetFieldCheckBox('patterns', _('Use pattern overlays')))
@@ -77,7 +77,7 @@ class WidgetForm extends CWidgetForm {
 			)
 			->addField(
 				(new CWidgetFieldIntegerBox('size', _('Indicator size'), 4, 128))
-					->setDefault(14)
+					->setDefault(24)
 			)
 			->addField(
 				(new CWidgetFieldIntegerBox('max_hosts', _('Maximum indicators'), 1, 999999))
