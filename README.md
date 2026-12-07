@@ -1,9 +1,18 @@
-# Host status grid
+# Zabbix status grids
 
-A Zabbix 7.4 dashboard widget that displays monitored hosts as severity-colored
+A suite of Zabbix 7.4 dashboard widgets. **Host status grid** is implemented;
+**Trigger status grid** and **Item status grid** are planned in this repository.
+Zabbix registers one widget type per module manifest, so each widget will have
+its own module directory; the suite can be distributed in one archive. The
+existing host module ID remains unchanged for dashboard compatibility.
+
+Host status grid displays monitored hosts as severity-colored
 indicators grouped by ordered host-tag layers. The widget uses the Zabbix
 frontend API under the current viewer's session; it does not store API tokens
 or require an external service.
+
+See the Zabbix 7.4 [module manifest documentation](https://www.zabbix.com/documentation/7.4/en/devel/modules/file_structure/manifest)
+for the widget module structure.
 
 ## Build and test
 
@@ -15,8 +24,8 @@ npm run package
 The browser tests require Playwright's Chromium (`npx playwright install chromium`).
 
 The package command creates
-`dist/zabbix-status-grid-1.0.0-rc.1.zip`. The archive contains the
-`zabbix_status_grid/` module directory at its root.
+`dist/zabbix-status-grid-1.0.0-rc.1.zip`. The archive contains module
+directories at its root; currently it includes `zabbix_status_grid/`.
 
 ## Install
 
@@ -78,6 +87,3 @@ permission to view the hosts and triggers displayed by the widget.
 - **Indicator size** supports 4–128 pixels and reflows indicators to fit their
   available width.
 - Refresh runs at the Zabbix widget's 60-second default.
-
-The older standalone `mock.html` remains as a visual prototype; it is not part
-of the deployable module.

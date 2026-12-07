@@ -1,10 +1,12 @@
-# Zabbix Status-Grid Widget
+# Zabbix Status Grids
 
-A compact, glanceable dashboard widget for Zabbix used by NOC/Operators to visualize host health as a dense grid of status indicators.
+A suite of compact, glanceable Zabbix dashboard widgets for NOC/Operators.
+Host status grid is implemented; Trigger status grid and Item status grid are
+planned as separate widget modules in this repository.
 
 ## Language
 
-**Status-grid widget**:
+**Host status grid**:
 A dashboard component that displays many hosts as small colored indicators arranged into hierarchical groups by tag values.
 
 **Indicator**:
