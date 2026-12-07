@@ -1,4 +1,4 @@
-# Zabbix Status Grid
+# Host status grid
 
 A Zabbix 7.4 dashboard widget that displays monitored hosts as severity-colored
 indicators grouped by ordered host-tag layers. The widget uses the Zabbix
@@ -23,8 +23,8 @@ The package command creates
 1. Extract `zabbix_status_grid/` into the Zabbix frontend's `modules/`
    directory.
 2. In Zabbix, open **Administration → General → Modules**, scan the directory,
-   and enable **Status grid**.
-3. Add a **Status grid** widget to a dashboard and configure its tag layers.
+   and enable **Host status grid**.
+3. Add a **Host status grid** widget to a dashboard and configure its tag layers.
 
 The widget needs a Zabbix 7.4 frontend. Each dashboard viewer must have
 permission to view the hosts and triggers displayed by the widget.
@@ -59,13 +59,16 @@ permission to view the hosts and triggers displayed by the widget.
   Card links enumerate host IDs, so very large cards can exceed the frontend
   server's URL-length limit.
 - The selected host is published as a dashboard data source. Configure other
-  compatible widgets to use this Status grid as their host source. When another
+  compatible widgets to use this Host status grid as their host source. When another
   widget refers to it, the first visible host is selected until another is
   chosen; selections persist across widget refreshes.
 - Widgets created before host selection was added need to be removed and
   added again to receive a dashboard reference for other widgets.
 - Severity sorting is applied within groups. Large host groups are
-  virtualized; the configurable indicator cap defaults to 2,000.
+  virtualized; the configurable indicator cap defaults to Zabbix's **Limit for
+  search and filter results** GUI setting.
+- **Indicator size** supports 4–128 pixels and reflows indicators to fit their
+  available width.
 - Refresh runs at the Zabbix widget's 60-second default.
 
 The older standalone `mock.html` remains as a visual prototype; it is not part

@@ -211,6 +211,7 @@ class CWidgetZabbixStatusGrid extends CWidget {
 	_renderHostList(hosts, settings) {
 		const list = document.createElement('div');
 		list.className = 'sg-host-list';
+		list.style.setProperty('--sg-size', `${Number(settings.size) || 14}px`);
 
 		if (hosts.length > 80) {
 			list.classList.add('sg-host-list-virtual');
@@ -241,7 +242,6 @@ class CWidgetZabbixStatusGrid extends CWidget {
 		const end = Math.min(hosts.length, (firstRow + visibleRows) * columns);
 		const fragment = document.createDocumentFragment();
 
-		list.style.setProperty('--sg-size', `${size}px`);
 		list.style.gridTemplateColumns = `repeat(${columns}, ${size}px)`;
 
 		if (start > 0) {

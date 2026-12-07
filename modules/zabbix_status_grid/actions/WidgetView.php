@@ -6,12 +6,14 @@ use API;
 use CControllerDashboardWidgetView;
 use CControllerResponseData;
 use CRoleHelper;
+use CSettingsHelper;
 
 class WidgetView extends CControllerDashboardWidgetView {
 
 	protected function doAction(): void {
 		$fields = $this->fields_values;
-		$max_hosts = max(1, min(10000, (int) ($fields['max_hosts'] ?? 2000)));
+		$max_hosts = max(1, min(999999, (int) ($fields['max_hosts']
+			?? CSettingsHelper::get(CSettingsHelper::SEARCH_LIMIT))));
 
 		$settings = [
 			'tag_keys' => (string) ($fields['tag_keys'] ?? 'sim-dc,sim-rack,role'),
@@ -25,7 +27,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'open_problems' => !array_key_exists('open_problems', $fields) || !empty($fields['open_problems']),
 			'patterns' => !array_key_exists('patterns', $fields) || !empty($fields['patterns']),
 			'shape' => (int) ($fields['shape'] ?? 0),
-			'size' => max(8, min(28, (int) ($fields['size'] ?? 14))),
+			'size' => max(4, min(128, (int) ($fields['size'] ?? 14))),
 			'max_hosts' => $max_hosts,
 			'max_columns' => max(1, min(8, (int) ($fields['max_columns'] ?? 4))),
 			'can_open_problems' => $this->checkAccess(CRoleHelper::UI_MONITORING_PROBLEMS)

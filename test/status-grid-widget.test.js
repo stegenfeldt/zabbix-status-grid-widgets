@@ -225,3 +225,55 @@ test('selection marks duplicate indicators and survives re-rendering', async () 
 	await page.evaluate(() => widget.onResize());
 	assert.equal(await page.locator('.sg-indicator.sg-selected').count(), 2);
 });
+
+test('indicator sizes reflow without overlap in normal and virtualized lists', async () => {
+	await page.locator('.widget-body').evaluate((el) => { el.style.width = '220px'; });
+	const makeHosts = (count) => Array.from({length: count}, (_, index) => {
+		const id = String(index + 1).padStart(3, '0');
+		return {id, name: `host-${id}`, severity: null, tags: []};
+	});
+
+	const columns = [];
+	for (const size of [6, 32, 128]) {
+		await render({tag_keys: '', size, open_problems: false}, makeHosts(30));
+		const layout = await page.locator('.sg-host-list').evaluate((list) => {
+			const bounds = [...list.querySelectorAll('.sg-indicator')].map((el) => {
+				const r = el.getBoundingClientRect();
+				return {x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height};
+			});
+			return {
+				columns: getComputedStyle(list).gridTemplateColumns.split(' ').length,
+				bounds
+			};
+		});
+		columns.push(layout.columns);
+		assert.ok(layout.bounds.every((box) => box.width === size && box.height === size));
+		for (let i = 1; i < layout.bounds.length; i++) {
+			const previous = layout.bounds[i - 1];
+			const current = layout.bounds[i];
+			assert.ok(current.y > previous.y || current.x >= previous.right);
+			if (current.y > previous.y) {
+				assert.ok(current.y >= previous.bottom);
+			}
+		}
+	}
+	assert.ok(columns[0] > columns[1] && columns[1] > columns[2]);
+
+	for (const size of [6, 32, 128]) {
+		await render({tag_keys: '', size, open_problems: false}, makeHosts(120));
+		const list = page.locator('.sg-host-list-virtual');
+		await list.locator('.sg-indicator').first().waitFor();
+		const metrics = await list.evaluate((el) => ({
+			columns: getComputedStyle(el).gridTemplateColumns.split(' ').length,
+			width: el.clientWidth,
+			size: el.querySelector('.sg-indicator').getBoundingClientRect().width
+		}));
+		assert.equal(metrics.size, size);
+		assert.equal(metrics.columns, Math.max(1, Math.floor((metrics.width + 4) / (size + 4))));
+		await list.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+		await page.waitForFunction(() =>
+			[...document.querySelectorAll('.sg-host-list-virtual .sg-indicator')]
+				.some((el) => el.dataset.hostid === '120')
+		);
+	}
+});

@@ -2,6 +2,7 @@
 
 namespace Modules\ZabbixStatusGrid\Includes;
 
+use CSettingsHelper;
 use Zabbix\Widgets\CWidgetForm;
 use Zabbix\Widgets\Fields\CWidgetFieldCheckBox;
 use Zabbix\Widgets\Fields\CWidgetFieldIntegerBox;
@@ -62,12 +63,12 @@ class WidgetForm extends CWidgetForm {
 				]))->setDefault(0)
 			)
 			->addField(
-				(new CWidgetFieldIntegerBox('size', _('Indicator size'), 8, 28))
+				(new CWidgetFieldIntegerBox('size', _('Indicator size'), 4, 128))
 					->setDefault(14)
 			)
 			->addField(
-				(new CWidgetFieldIntegerBox('max_hosts', _('Maximum indicators'), 1, 10000))
-					->setDefault(2000)
+				(new CWidgetFieldIntegerBox('max_hosts', _('Maximum indicators'), 1, 999999))
+					->setDefault((int) CSettingsHelper::get(CSettingsHelper::SEARCH_LIMIT))
 			)
 			->addField(
 				(new CWidgetFieldIntegerBox('max_columns', _('Maximum columns'), 1, 8))
