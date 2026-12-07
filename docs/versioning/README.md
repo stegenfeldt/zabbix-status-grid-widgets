@@ -22,3 +22,7 @@ The suite uses one version for the package and its widget manifests. Before a
 release, align `package.json`, `package-lock.json`, each implemented widget's
 `manifest.json` and the package name in the README. Update the changelog.
 Squash changes from `dev` into `main` and tag the release on `main`.
+
+Keep preparation for the first `1.0.0` release on `dev`. After that release,
+develop features and fixes on short-lived branches and squash-merge them into
+`dev`.
