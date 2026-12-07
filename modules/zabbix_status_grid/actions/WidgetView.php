@@ -22,6 +22,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'shape' => (int) ($fields['shape'] ?? 0),
 			'size' => max(8, min(28, (int) ($fields['size'] ?? 14))),
 			'max_hosts' => $max_hosts,
+			'max_columns' => max(1, min(8, (int) ($fields['max_columns'] ?? 4))),
 			'can_open_hosts' => $this->checkAccess(CRoleHelper::UI_MONITORING_HOSTS)
 		];
 

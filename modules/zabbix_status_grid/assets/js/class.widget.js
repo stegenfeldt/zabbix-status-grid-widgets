@@ -33,13 +33,19 @@ class CWidgetZabbixStatusGrid extends CWidget {
 		const limited = model.limitTree(tree, settings.max_hosts ?? 2000);
 		const content = document.createElement('div');
 		content.className = 'sg-content';
+		const maxColumns = Math.max(1, Math.min(8, Math.floor(Number(settings.max_columns) || 4)));
+		content.style.setProperty('--sg-max-columns', String(maxColumns));
 
 		const summary = document.createElement('div');
 		summary.className = 'sg-summary';
 		summary.textContent = t('Showing %1$s of %2$s indicators.')
 			.replace('%1$s', String(limited.displayed))
 			.replace('%2$s', String(limited.total));
-		content.appendChild(summary);
+
+		const overview = document.createElement('div');
+		overview.className = 'sg-overview';
+		overview.appendChild(summary);
+		content.appendChild(overview);
 
 		if (response.source_truncated) {
 			const warning = document.createElement('div');
@@ -55,7 +61,7 @@ class CWidgetZabbixStatusGrid extends CWidget {
 			content.appendChild(this._message(t('No hosts match the selected tag keys.')));
 		}
 		else {
-			content.appendChild(this._renderLegend());
+			overview.appendChild(this._renderLegend());
 			content.appendChild(this._renderNode(limited.tree, settings, true));
 
 			if (limited.truncated) {

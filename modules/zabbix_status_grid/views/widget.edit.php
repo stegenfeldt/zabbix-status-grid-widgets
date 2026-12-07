@@ -17,4 +17,5 @@
 	->addField(new CWidgetFieldSelectView($data['fields']['shape']))
 	->addField(new CWidgetFieldIntegerBoxView($data['fields']['size']))
 	->addField(new CWidgetFieldIntegerBoxView($data['fields']['max_hosts']))
+	->addField(new CWidgetFieldIntegerBoxView($data['fields']['max_columns']))
 	->show();

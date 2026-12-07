@@ -49,6 +49,10 @@ class WidgetForm extends CWidgetForm {
 			->addField(
 				(new CWidgetFieldIntegerBox('max_hosts', _('Maximum indicators'), 1, 10000))
 					->setDefault(2000)
+			)
+			->addField(
+				(new CWidgetFieldIntegerBox('max_columns', _('Maximum columns'), 1, 8))
+					->setDefault(4)
 			);
 	}
 }

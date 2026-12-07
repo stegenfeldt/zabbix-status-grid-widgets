@@ -34,6 +34,9 @@ permission to view the hosts and triggers displayed by the widget.
 - **Tag keys** is a comma-separated ordered list; each key adds a nested
   grouping layer. The initial value matches the included simulated hosts:
   `sim-dc,sim-rack,role`.
+- **Maximum columns** caps top-level groups at 1–8 equal-width columns
+  (default 4). The layout reduces column count as the widget narrows; nested
+  groups flow into cards when their container has enough width.
 - Hosts missing a selected tag are hidden by default. Enable **Show hosts with
   missing tags** to place them under an **(Unspecified)** group.
 - Hosts with multiple values for a tag are shown under their first sorted value by
