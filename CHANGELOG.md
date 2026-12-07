@@ -13,6 +13,7 @@ Notable changes are recorded here. The format follows
 
 ### Changed
 
+- Rename the Host status grid module directory to `zabbix_host_status_grid`.
 - Package implemented widget modules together and include the license.
 - Remove the obsolete prototype and appliance setup.
 

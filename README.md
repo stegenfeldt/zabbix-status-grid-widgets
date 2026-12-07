@@ -34,7 +34,7 @@ implemented module directories at its root. Placeholder directories are excluded
 
 ## Install
 
-1. Extract `zabbix_status_grid/` into the Zabbix frontend's `modules/`
+1. Extract `zabbix_host_status_grid/` into the Zabbix frontend's `modules/`
    directory.
 2. In Zabbix, open **Administration → General → Modules**, scan the directory,
    and enable **Host status grid**.
@@ -42,6 +42,11 @@ implemented module directories at its root. Placeholder directories are excluded
 
 The widget needs a Zabbix 7.4 frontend. Each dashboard viewer must have
 permission to view the hosts and triggers displayed by the widget.
+
+If upgrading from the former `zabbix_status_grid/` directory, disable the old
+module, replace that directory with `zabbix_host_status_grid/`, then scan and
+enable **Host status grid** again. The widget ID stays `zabbix_status_grid`,
+so existing dashboard configurations remain compatible.
 
 ## Configuration and behavior
 

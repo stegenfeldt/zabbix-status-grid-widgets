@@ -8,7 +8,7 @@ const {
 	highestSeverity,
 	limitTree,
 	normalizeTagKeys
-} = require('../modules/zabbix_status_grid/assets/js/status-grid-model.js');
+} = require('../modules/zabbix_host_status_grid/assets/js/status-grid-model.js');
 
 const hosts = [
 	{

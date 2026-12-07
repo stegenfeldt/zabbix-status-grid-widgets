@@ -13,6 +13,8 @@ test('package contains the license and implemented modules, not placeholders', (
 
 	assert.ok(entries.includes('LICENSE'));
 	assert.ok(entries.includes('CHANGELOG.md'));
+	assert.ok(entries.includes('zabbix_host_status_grid/manifest.json'));
+	assert.ok(!entries.some((name) => name.startsWith('zabbix_status_grid/')));
 	assert.equal(
 		execFileSync('unzip', ['-p', archive, 'LICENSE'], {encoding: 'utf8'}),
 		fs.readFileSync(path.join(root, 'LICENSE'), 'utf8')

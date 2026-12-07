@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const {chromium} = require('playwright');
 
-const modulePath = path.join(__dirname, '../modules/zabbix_status_grid');
-const manifest = require('../modules/zabbix_status_grid/manifest.json');
+const modulePath = path.join(__dirname, '../modules/zabbix_host_status_grid');
+const manifest = require('../modules/zabbix_host_status_grid/manifest.json');
 let browser;
 let page;
 
