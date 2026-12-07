@@ -6,10 +6,13 @@ Notable changes are recorded here. The format follows
 
 ## Unreleased
 
+## 1.0.0-rc.2 - 2026-12-07
+
 ### Added
 
+- Trigger status grid with trigger-tag grouping, problem filters and host broadcasts.
 - MIT license, versioning guidance and AI declaration.
-- Placeholders for Trigger status grid and Item status grid.
+- Placeholder for Item status grid.
 - Architecture decision index and successor records.
 
 ### Changed

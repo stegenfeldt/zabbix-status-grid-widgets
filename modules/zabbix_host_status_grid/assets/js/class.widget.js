@@ -1,4 +1,4 @@
-class CWidgetZabbixStatusGrid extends CWidget {
+var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidgetZabbixStatusGrid extends CWidget {
 	onInitialize() {
 		super.onInitialize();
 		this._lastResponse = null;
@@ -78,15 +78,15 @@ class CWidgetZabbixStatusGrid extends CWidget {
 		if (response.source_truncated) {
 			const warning = document.createElement('div');
 			warning.className = 'sg-warning';
-			warning.textContent = t('The source host list was capped; some hosts are not shown.');
+			warning.textContent = this._labels().sourceCapped;
 			content.appendChild(warning);
 		}
 
 		if (hosts.length === 0) {
-			content.appendChild(this._message(t('No monitored hosts are available.')));
+			content.appendChild(this._message(this._labels().empty));
 		}
 		else if (limited.displayed === 0) {
-			content.appendChild(this._message(t('No hosts match the selected tag keys.')));
+			content.appendChild(this._message(this._labels().noMatch));
 		}
 		else {
 			if (settings.show_legend !== false) {
@@ -117,6 +117,16 @@ class CWidgetZabbixStatusGrid extends CWidget {
 		message.className = 'sg-empty';
 		message.textContent = text;
 		return message;
+	}
+
+	_labels() {
+		return {
+			empty: t('No monitored hosts are available.'),
+			noMatch: t('No hosts match the selected tag keys.'),
+			sourceCapped: t('The source host list was capped; some hosts are not shown.'),
+			root: t('Hosts'),
+			count: t('hosts')
+		};
 	}
 
 	_renderLegend() {
@@ -153,7 +163,7 @@ class CWidgetZabbixStatusGrid extends CWidget {
 		const heading = document.createElement('div');
 		heading.className = 'sg-group-heading';
 		const label = isRoot
-			? (node.children.length === 0 ? t('Hosts') : '')
+			? (node.children.length === 0 ? this._labels().root : '')
 			: (node.label === '(Unspecified)' ? t('(Unspecified)') : node.label);
 
 		if (label !== '') {
@@ -193,7 +203,7 @@ class CWidgetZabbixStatusGrid extends CWidget {
 			const count = this._countHosts(node);
 			const countLabel = document.createElement('span');
 			countLabel.className = 'sg-count';
-			countLabel.textContent = `${count} ${t('hosts')}`;
+			countLabel.textContent = `${count} ${this._labels().count}`;
 			heading.appendChild(countLabel);
 		}
 

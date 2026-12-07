@@ -14,11 +14,16 @@ test('package contains the license and implemented modules, not placeholders', (
 	assert.ok(entries.includes('LICENSE'));
 	assert.ok(entries.includes('CHANGELOG.md'));
 	assert.ok(entries.includes('zabbix_host_status_grid/manifest.json'));
+	assert.ok(entries.includes('zabbix_trigger_status_grid/manifest.json'));
 	assert.ok(!entries.some((name) => name.startsWith('zabbix_status_grid/')));
 	assert.equal(
 		execFileSync('unzip', ['-p', archive, 'LICENSE'], {encoding: 'utf8'}),
 		fs.readFileSync(path.join(root, 'LICENSE'), 'utf8')
 	);
+	for (const asset of ['assets/css/widget.css', 'assets/js/status-grid-model.js', 'assets/js/class.widget.js']) {
+		const packaged = execFileSync('unzip', ['-p', archive, `zabbix_trigger_status_grid/${asset}`]);
+		assert.deepEqual(packaged, fs.readFileSync(path.join(root, 'modules/zabbix_host_status_grid', asset)));
+	}
 	for (const entry of fs.readdirSync(path.join(root, 'modules'), {withFileTypes: true})) {
 		if (!entry.isDirectory()) {
 			continue;

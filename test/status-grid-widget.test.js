@@ -4,6 +4,7 @@ const path = require('node:path');
 const {chromium} = require('playwright');
 
 const modulePath = path.join(__dirname, '../modules/zabbix_host_status_grid');
+const triggerModulePath = path.join(__dirname, '../modules/zabbix_trigger_status_grid');
 const manifest = require('../modules/zabbix_host_status_grid/manifest.json');
 let browser;
 let page;
@@ -339,6 +340,7 @@ test('indicator sizes reflow without overlap in normal and virtualized lists', a
 		return {id, name: `host-${id}`, severity: null, tags: []};
 	});
 
+
 	const columns = [];
 	for (const size of [6, 32, 128]) {
 		await render({tag_keys: '', size, open_problems: false}, makeHosts(30));
@@ -382,4 +384,55 @@ test('indicator sizes reflow without overlap in normal and virtualized lists', a
 				.some((el) => el.dataset.hostid === '120')
 		);
 	}
+});
+
+test('trigger grid links cards and indicators to triggers and publishes associated hosts', async () => {
+	await page.addScriptTag({path: path.join(triggerModulePath, 'assets/js/status-grid-model.js')});
+	await page.addScriptTag({path: path.join(triggerModulePath, 'assets/js/class.widget.js')});
+	await page.addScriptTag({path: path.join(triggerModulePath, 'assets/js/class.trigger.js')});
+	const triggers = [
+		{id: '101', name: 'one: CPU', hover_text: 'resolved hover', hostids: ['11', '12'],
+			severity: 4, problem: 'CPU high', tags: [{tag: 'scope', value: 'prod'}, {tag: 'scope', value: 'prod'}]},
+		{id: '102', name: 'two: Disk', hostids: ['13'], severity: null, tags: [{tag: 'scope', value: 'prod'}]}
+	];
+	await page.evaluate(({settings, triggers}) => {
+		window.referred = true;
+		window.widget = new CWidgetZabbixTriggerStatusGrid();
+		widget.onInitialize();
+		widget._body = document.querySelector('.widget-body');
+		widget._lastResponse = {hosts: triggers, settings};
+		widget._render(widget._lastResponse);
+	}, {settings: {...settings, tag_keys: 'scope', duplicate_hosts: true, show_counts: true,
+		problem_tags: [{tag: 'scope', operator: 1, value: 'availability'}]}, triggers});
+
+	assert.equal(await page.locator('.sg-indicator').count(), 2);
+	assert.equal(await page.locator('.sg-count').first().innerText(), '2 triggers');
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['11'], _hostids: ['11', '12']});
+	const indicator = page.locator('.sg-indicator[data-triggerid="101"]');
+	const url = new URL(await indicator.getAttribute('href'));
+	assert.deepEqual(url.searchParams.getAll('triggerids[]'), ['101']);
+	assert.deepEqual(url.searchParams.getAll('hostids[]'), []);
+	assert.equal(url.searchParams.get('tags[0][value]'), 'availability');
+	const cardUrl = new URL(await page.locator('.sg-group-link').first().getAttribute('href'));
+	assert.deepEqual(cardUrl.searchParams.getAll('triggerids[]').sort(), ['101', '102']);
+	await indicator.hover();
+	assert.equal(await page.locator('.sg-indicator-preview-label').innerText(), 'resolved hover');
+	await page.evaluate(() => {
+		widget._lastResponse.settings.open_problems = false;
+		widget._render(widget._lastResponse);
+	});
+	await page.locator('.sg-indicator[data-triggerid="102"]').click();
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['13'], _hostids: ['13']});
+});
+
+test('trigger renderer loads independently of the Host module', async () => {
+	await page.goto('http://widget.test/dashboard');
+	await page.addScriptTag({content: `
+		window.CWidget = class {};
+		window.t = (value) => value;
+	`});
+	for (const file of ['status-grid-model.js', 'class.widget.js', 'class.trigger.js']) {
+		await page.addScriptTag({path: path.join(triggerModulePath, 'assets/js', file)});
+	}
+	assert.equal(await page.evaluate(() => new CWidgetZabbixTriggerStatusGrid()._labels().root), 'Triggers');
 });

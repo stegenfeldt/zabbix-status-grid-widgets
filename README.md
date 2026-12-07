@@ -3,7 +3,8 @@
 A suite of Zabbix 7.4 dashboard widgets:
 
 - **Host status grid** displays monitored hosts as severity-colored indicators.
-- [Trigger status grid](modules/zabbix_trigger_status_grid/README.md) is a placeholder.
+- [Trigger status grid](modules/zabbix_trigger_status_grid/README.md) displays
+  monitored triggers as severity-colored indicators.
 - [Item status grid](modules/zabbix_item_status_grid/README.md) is a placeholder.
 
 Host status grid groups hosts by ordered tag layers. It uses the Zabbix
@@ -29,16 +30,16 @@ npm run package
 The browser tests require Playwright's Chromium (`npx playwright install chromium`).
 
 The package command creates
-`dist/zabbix-status-grid-1.0.0-rc.1.zip`. It contains the license, changelog and
+`dist/zabbix-status-grid-1.0.0-rc.2.zip`. It contains the license, changelog and
 implemented module directories at its root. Placeholder directories are excluded.
 
 ## Install
 
-1. Extract `zabbix_host_status_grid/` into the Zabbix frontend's `modules/`
-   directory.
+1. Extract the desired widget directories into the Zabbix frontend's `modules/`
+   directory. Each packaged widget works independently.
 2. In Zabbix, open **Administration → General → Modules**, scan the directory,
-   and enable **Host status grid**.
-3. Add a **Host status grid** widget to a dashboard and configure its tag layers.
+   and enable the desired status grids.
+3. Add a status grid widget to a dashboard and configure its tag layers.
 
 The widget needs a Zabbix 7.4 frontend. Each dashboard viewer must have
 permission to view the hosts and triggers displayed by the widget.
@@ -48,7 +49,7 @@ module, replace that directory with `zabbix_host_status_grid/`, then scan and
 enable **Host status grid** again. The widget ID stays `zabbix_status_grid`,
 so existing dashboard configurations remain compatible.
 
-## Configuration and behavior
+## Host configuration and behavior
 
 - **Host groups** optionally limit the host set. Empty means all monitored
   hosts visible to the viewer.
