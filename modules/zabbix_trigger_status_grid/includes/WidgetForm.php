@@ -19,6 +19,8 @@ class WidgetForm extends CWidgetForm {
 		return $this
 			->addField(new CWidgetFieldMultiSelectGroup('groupids', _('Host groups')))
 			->addField(new CWidgetFieldTextBox('tag_keys', _('Trigger tag keys (in layer order)')))
+			->addField((new CWidgetFieldCheckBox('include_inherited_tags',
+				_('Include host, template and item tags in grouping')))->setDefault(1))
 			->addField((new CWidgetFieldCheckBox('show_tag_names', _('Show tag names in group headings')))->setDefault(0))
 			->addField((new CWidgetFieldRadioButtonList('trigger_tags_evaltype', _('Trigger tags'), [
 				TAG_EVAL_TYPE_AND_OR => _('And/Or'),

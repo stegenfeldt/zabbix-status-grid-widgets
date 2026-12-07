@@ -3,6 +3,7 @@
 (new CWidgetFormView($data))
 	->addField(new CWidgetFieldMultiSelectGroupView($data['fields']['groupids']))
 	->addField(new CWidgetFieldTextBoxView($data['fields']['tag_keys']))
+	->addField(new CWidgetFieldCheckBoxView($data['fields']['include_inherited_tags']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['show_tag_names']))
 	->addField(new CWidgetFieldRadioButtonListView($data['fields']['trigger_tags_evaltype']))
 	->addField(new CWidgetFieldTagsView($data['fields']['trigger_tags']))

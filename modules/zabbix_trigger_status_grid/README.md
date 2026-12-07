@@ -1,10 +1,14 @@
 # Trigger status grid
 
 Trigger status grid displays one indicator per monitored trigger visible to the
-dashboard viewer. Group indicators by ordered trigger tag keys. Host groups and
-trigger tags filter the source; problem tags filter active problems used for
-status. The highest matching problem severity sets the color; no matching
-problem appears as OK.
+dashboard viewer. Group indicators by ordered tag keys. By default, grouping uses
+trigger tags plus tags from associated hosts, their linked templates and
+trigger items. Disable **Include host, template and item tags in grouping** to
+use trigger tags alone. Multiple values follow the existing duplicate-indicator
+setting. Host groups and trigger tags filter the source; the trigger tag filter
+does not include host, template or item tags. Problem tags filter active
+problems used for status. The highest matching problem severity sets the color;
+no matching problem appears as OK.
 
 The layout supports responsive columns, nested cards, a configurable legend,
 indicator appearance and hover previews. The indicator limit defaults to

@@ -12,6 +12,12 @@ use CSettingsHelper;
 class WidgetView extends CControllerDashboardWidgetView {
 	protected function doAction(): void {
 		$fields = $this->fields_values;
+		$group_tag_keys = array_fill_keys(array_filter(
+			array_map('trim', explode(',', (string) ($fields['tag_keys'] ?? ''))),
+			static fn($key) => $key !== ''
+		), true);
+		$include_inherited_tags = (!array_key_exists('include_inherited_tags', $fields)
+			|| !empty($fields['include_inherited_tags'])) && $group_tag_keys;
 		$limit = max(1, min(999999, (int) ($fields['max_hosts']
 			?? CSettingsHelper::get(CSettingsHelper::SEARCH_LIMIT))));
 		$settings = [
@@ -49,11 +55,47 @@ class WidgetView extends CControllerDashboardWidgetView {
 		if (!empty($fields['groupids'])) {
 			$params['groupids'] = getSubGroups($fields['groupids']);
 		}
+		if ($include_inherited_tags) {
+			$params['selectItems'] = ['itemid'];
+		}
 
 		$triggers = API::Trigger()->get($params);
 		$source_truncated = count($triggers) > $limit;
 		if ($source_truncated) {
 			$triggers = array_slice($triggers, 0, $limit, true);
+		}
+
+		$hosts = [];
+		$trigger_items = [];
+		if ($include_inherited_tags && $triggers) {
+			$hostids = [];
+			$itemids = [];
+			foreach ($triggers as $trigger) {
+				foreach ($trigger['hosts'] as $host) {
+					$hostids[$host['hostid']] = $host['hostid'];
+				}
+				foreach ($trigger['items'] as $item) {
+					$itemids[$item['itemid']] = $item['itemid'];
+				}
+			}
+			if ($hostids) {
+				$hosts = API::Host()->get([
+					'output' => ['hostid'],
+					'hostids' => array_values($hostids),
+					'selectTags' => ['tag', 'value'],
+					'selectInheritedTags' => ['tag', 'value'],
+					'preservekeys' => true
+				]);
+			}
+			if ($itemids) {
+				$trigger_items = API::Item()->get([
+					'output' => ['itemid'],
+					'itemids' => array_values($itemids),
+					'selectTags' => ['tag', 'value'],
+					'webitems' => true,
+					'preservekeys' => true
+				]);
+			}
 		}
 
 		$problems = [];
@@ -90,12 +132,34 @@ class WidgetView extends CControllerDashboardWidgetView {
 			sort($hostids, SORT_STRING);
 			$hostnames = array_column($trigger['hosts'], 'name');
 			$problem = $problems[$id] ?? null;
+			$tags = $trigger['tags'];
+			if ($include_inherited_tags) {
+				$seen_tags = [];
+				foreach ($tags as $tag) {
+					$seen_tags[serialize([$tag['tag'], $tag['value']])] = true;
+				}
+				$extra_tags = [];
+				foreach ($trigger['hosts'] as $host) {
+					$host_data = $hosts[$host['hostid']] ?? [];
+					$extra_tags = array_merge($extra_tags, $host_data['tags'] ?? [], $host_data['inheritedTags'] ?? []);
+				}
+				foreach ($trigger['items'] as $item) {
+					$extra_tags = array_merge($extra_tags, $trigger_items[$item['itemid']]['tags'] ?? []);
+				}
+				foreach ($extra_tags as $tag) {
+					$key = serialize([$tag['tag'], $tag['value']]);
+					if (isset($group_tag_keys[$tag['tag']]) && !isset($seen_tags[$key])) {
+						$tags[] = $tag;
+						$seen_tags[$key] = true;
+					}
+				}
+			}
 			$items[] = [
 				'id' => $id,
 				'name' => implode(', ', $hostnames).': '.$trigger['description'],
 				'hover_text' => $trigger['hover_text'],
 				'hostids' => $hostids,
-				'tags' => $trigger['tags'],
+				'tags' => $tags,
 				'severity' => $problem['severity'] ?? null,
 				'problem' => $problem['description'] ?? ''
 			];
