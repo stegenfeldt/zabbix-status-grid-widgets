@@ -10,6 +10,7 @@ Notable changes are recorded here. The format follows
 
 - Let Item grid clicks open Problems, open History, or select without navigation,
   independently of the coloring mode.
+- Open Graph by default for numeric Item grid history links.
 
 ## 1.0.0-rc.3 - 2026-12-07
 

@@ -219,6 +219,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'id' => $id,
 				'name' => ($item['hosts'][0]['name'] ?? '').': '.$item['name_resolved'],
 				'hover_text' => $item['hover_text'],
+				'is_numeric' => $numeric,
 				'hostids' => [(string) $item['hostid']],
 				'triggerids' => array_values($related[$id] ?? []),
 				'tags' => $tags,

@@ -30,11 +30,12 @@ problems or thresholds take precedence over unknown, which takes precedence
 over OK or the base color.
 
 Choose **On click** to open filtered Problems, open item History, or Select only.
-This choice is independent of the coloring mode. Problems links use the related
-trigger and problem tag filters and require related triggers; without them,
-clicking an indicator only selects it. Large card links can exceed URL-length
-limits. Indicator selection publishes the item and its host as dashboard data
-sources.
+This choice is independent of the coloring mode. History opens Graph for
+numeric items, or Values for non-numeric items and mixed groups. Problems links
+use the related trigger and problem tag filters and require related triggers;
+without them, clicking an indicator only selects it. Large card links can
+exceed URL-length limits. Indicator selection publishes the item and its host
+as dashboard data sources.
 
 Existing widgets retain their navigation behavior: disabled navigation becomes
 Select only; otherwise related-problem widgets open Problems and threshold

@@ -91,7 +91,9 @@ class CWidgetZabbixItemStatusGrid extends CWidgetZabbixStatusGrid {
 				return null;
 			}
 			const url = new URL('history.php', window.location.href);
-			url.searchParams.set('action', 'showvalues');
+			const numeric = itemids.length > 0
+				&& itemids.every((itemid) => this._itemsById?.get(itemid)?.is_numeric === true);
+			url.searchParams.set('action', numeric ? 'showgraph' : 'showvalues');
 			for (const itemid of itemids) {
 				url.searchParams.append('itemids[]', itemid);
 			}

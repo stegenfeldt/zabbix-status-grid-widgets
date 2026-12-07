@@ -440,7 +440,7 @@ test('trigger renderer loads independently of the Host module', async () => {
 });
 
 test('item problem mode shows unknowns, links related triggers and publishes item and host', async () => {
-	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.v2.js')});
+	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.v3.js')});
 	const items = [
 		{id: '101', name: 'one: CPU', hostids: ['11'], triggerids: ['201', '202'], status: 'problem',
 			severity: 4, rank: 6, problem: 'CPU high', details: 'Value: 90 (1m ago)', tags: [{tag: 'scope', value: 'prod'}]},
@@ -475,12 +475,12 @@ test('item problem mode shows unknowns, links related triggers and publishes ite
 });
 
 test('item threshold mode colors values, marks unknown and links to item history', async () => {
-	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.v2.js')});
+	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.v3.js')});
 	const items = [
-		{id: '101', name: 'one: CPU', hostids: ['11'], triggerids: [], status: 'threshold',
+		{id: '101', name: 'one: CPU', hostids: ['11'], triggerids: [], is_numeric: true, status: 'threshold',
 			severity: null, rank: 3, color: '#AABBCC', threshold_label: '80', details: 'Value: 90 (1m ago)',
 			tags: [{tag: 'scope', value: 'prod'}]},
-		{id: '102', name: 'two: Disk', hostids: ['12'], triggerids: [], status: 'unknown',
+		{id: '102', name: 'two: Disk', hostids: ['12'], triggerids: [], is_numeric: false, status: 'unknown',
 			severity: null, rank: 1, details: 'Non-numeric item', tags: [{tag: 'scope', value: 'prod'}]}
 	];
 	await page.evaluate(({settings, items}) => {
@@ -497,10 +497,19 @@ test('item threshold mode colors values, marks unknown and links to item history
 		.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(170, 187, 204)');
 	const url = new URL(await item.getAttribute('href'));
 	assert.equal(url.pathname, '/history.php');
-	assert.equal(url.searchParams.get('action'), 'showvalues');
+	assert.equal(url.searchParams.get('action'), 'showgraph');
 	assert.deepEqual(url.searchParams.getAll('itemids[]'), ['101']);
-	assert.deepEqual(new URL(await page.locator('.sg-group-link').first().getAttribute('href'))
-		.searchParams.getAll('itemids[]').sort(), ['101', '102']);
+	assert.equal(new URL(await page.locator('.sg-indicator[data-itemid="102"]').getAttribute('href'))
+		.searchParams.get('action'), 'showvalues');
+	const groupUrl = new URL(await page.locator('.sg-group-link').first().getAttribute('href'));
+	assert.equal(groupUrl.searchParams.get('action'), 'showvalues');
+	assert.deepEqual(groupUrl.searchParams.getAll('itemids[]').sort(), ['101', '102']);
+	await page.evaluate(() => {
+		widget._lastResponse.hosts[1].is_numeric = true;
+		widget._render(widget._lastResponse);
+	});
+	assert.equal(new URL(await page.locator('.sg-group-link').first().getAttribute('href'))
+		.searchParams.get('action'), 'showgraph');
 	assert.match(await page.locator('.sg-legend').innerText(), /At or above 80/);
 	await item.hover();
 	assert.match(await page.locator('.sg-indicator-preview-status').innerText(), /Value: 90/);
@@ -512,7 +521,7 @@ test('item threshold mode colors values, marks unknown and links to item history
 });
 
 test('item click actions work independently of color mode', async () => {
-	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.v2.js')});
+	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.v3.js')});
 	const items = [{id: '101', name: 'one: CPU', hostids: ['11'], triggerids: ['201'],
 		status: 'threshold', rank: 2, color: '#AABBCC', threshold_label: '80',
 		details: 'Value: 90', tags: [{tag: 'scope', value: 'prod'}]}];
@@ -549,7 +558,7 @@ test('item renderer loads independently of the Host module', async () => {
 		window.CWidget = class {};
 		window.t = (value) => value;
 	`});
-	for (const file of ['status-grid-model.js', 'class.widget.js', 'class.item.v2.js']) {
+	for (const file of ['status-grid-model.js', 'class.widget.js', 'class.item.v3.js']) {
 		await page.addScriptTag({path: path.join(itemModulePath, 'assets/js', file)});
 	}
 	assert.equal(await page.evaluate(() => new CWidgetZabbixItemStatusGrid()._labels().root), 'Items');

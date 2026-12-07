@@ -42,7 +42,7 @@ test('Item grid filters, related problems and thresholds', {
 	const suffix = `${Date.now()}${Math.floor(Math.random() * 100000)}`;
 	const prefix = `Grid fixture ${suffix}`;
 	const names = ['below', 'boundary', 'between', 'upper', 'above', 'text', 'empty',
-		'decimal', 'binary-below', 'binary-equal'];
+		'decimal', 'binary-below', 'binary-equal', 'integer'];
 	const inheritedTag = host.inheritedTags.find((tag) =>
 		!host.tags.some((direct) => direct.tag === tag.tag && direct.value === tag.value));
 	assert.ok(inheritedTag, 'sim-lab must have an inherited template tag');
@@ -53,9 +53,10 @@ test('Item grid filters, related problems and thresholds', {
 	try {
 		const created = await api('item.create', names.map((name) => ({
 			hostid: host.hostid, name: `${prefix} ${name}`, key_: `grid.fixture.${suffix}.${name}`,
-			type: 2, value_type: name === 'text' ? 4 : 0,
+			type: 2, value_type: name === 'text' ? 4 : (name === 'integer' ? 3 : 0),
 			units: name.startsWith('binary-') ? 'B' : '',
-			tags: [{tag: 'grid-fixture', value: suffix}]
+			tags: [{tag: 'grid-fixture', value: suffix},
+				{tag: 'grid-type', value: name === 'text' ? 'text' : 'numeric'}]
 		})));
 		ids.push(...created.itemids);
 		const createdTriggers = await api('trigger.create', ['low', 'high'].map((level, index) => ({
@@ -66,7 +67,7 @@ test('Item grid filters, related problems and thresholds', {
 		})));
 		triggerIds.push(...createdTriggers.triggerids);
 
-		const values = ['10', '40', '50', '80', '90', 'hello', null, '1000', '1023', '1024'];
+		const values = ['10', '40', '50', '80', '90', 'hello', null, '1000', '1023', '1024', '1000'];
 		for (let index = 0; index < values.length; index++) {
 			if (values[index] === null) {
 				continue;
@@ -120,7 +121,9 @@ test('Item grid filters, related problems and thresholds', {
 				{type: 1, name: 'thresholds.0.threshold', value: '1K'},
 				{type: 1, name: 'thresholds.0.color', value: '123456'}
 			]],
-			['Grouping', [{type: 1, name: 'tag_keys', value: 'grid-fixture'}, ...thresholds]]
+			['Grouping', [{type: 1, name: 'tag_keys', value: 'grid-fixture'}, ...thresholds]],
+			['Numeric grouping', [{type: 1, name: 'tag_keys', value: 'grid-fixture'}, ...thresholds,
+				...tagFields('item_tags', 'grid-type', 'numeric')]]
 		];
 		const widgets = cases.map(([name, fields], index) => ({
 			type: 'zabbix_item_status_grid', name, x: (index % 3) * 24,
@@ -204,8 +207,15 @@ test('Item grid filters, related problems and thresholds', {
 		const widget = (name) => page.locator('.dashboard-grid-widget')
 			.filter({has: page.getByText(name, {exact: true})});
 		const itemIndicator = (name) => widget(name).locator(`.sg-indicator[data-itemid="${ids[2]}"]`);
-		assert.equal(new URL(await itemIndicator('Problems to history').getAttribute('href')).pathname,
-			'/history.php');
+		const numericUrl = new URL(await itemIndicator('Problems to history').getAttribute('href'));
+		assert.equal(numericUrl.pathname, '/history.php');
+		assert.equal(numericUrl.searchParams.get('action'), 'showgraph');
+		const textUrl = new URL(await widget('Problems to history').locator(`.sg-indicator[data-itemid="${ids[5]}"]`)
+			.getAttribute('href'));
+		assert.equal(textUrl.searchParams.get('action'), 'showvalues');
+		const integerUrl = new URL(await widget('Problems to history').locator(`.sg-indicator[data-itemid="${ids[10]}"]`)
+			.getAttribute('href'));
+		assert.equal(integerUrl.searchParams.get('action'), 'showgraph');
 		const problemsUrl = new URL(await itemIndicator('Thresholds to problems').getAttribute('href'));
 		assert.deepEqual(problemsUrl.searchParams.getAll('triggerids[]'), [triggerIds[1]]);
 		assert.equal(problemsUrl.searchParams.get('tags[0][value]'), 'low');
@@ -216,10 +226,18 @@ test('Item grid filters, related problems and thresholds', {
 		await link.waitFor();
 		const url = new URL(await link.getAttribute('href'));
 		assert.equal(url.pathname.endsWith('/history.php'), true);
+		assert.equal(url.searchParams.get('action'), 'showvalues');
 		assert.deepEqual(url.searchParams.getAll('itemids[]').sort(), [...ids].sort());
 		const history = await page.request.get(url.href);
 		assert.equal(history.status(), 200);
 		assert.match(await history.text(), /hello/);
+		const graphGroup = new URL(await widget('Numeric grouping').locator('.sg-group-label').getAttribute('href'));
+		assert.equal(graphGroup.searchParams.get('action'), 'showgraph');
+		assert.deepEqual(graphGroup.searchParams.getAll('itemids[]').sort(),
+			ids.filter((id) => id !== ids[5]).sort());
+		const graph = await page.request.get(numericUrl.href);
+		assert.equal(graph.status(), 200);
+		assert.match(await graph.text(), /graph_cont1/);
 		assert.deepEqual(errors, []);
 
 		await page.getByRole('button', {name: 'Edit dashboard'}).click();
