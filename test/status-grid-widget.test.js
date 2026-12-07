@@ -107,6 +107,34 @@ test('shows tag names only when enabled, including nested groups', async () => {
 	assert.equal(await page.locator('.sg-group[data-level="1"] > .sg-group-heading').first().innerText(), 'role: web');
 });
 
+test('legend is shown by default and can be hidden without hiding the summary', async () => {
+	await render();
+	assert.equal(await page.locator('.sg-legend-item').count(), 7);
+	await render({show_legend: false});
+	assert.equal(await page.locator('.sg-legend').count(), 0);
+	assert.match(await page.locator('.sg-summary').innerText(), /Showing 2 of 2/);
+	await render({show_legend: true});
+	assert.equal(await page.locator('.sg-legend-item').count(), 7);
+});
+
+test('OK color overrides the inherited color for indicators, groups, legend and preview', async () => {
+	await page.locator('.sg-root').evaluate((el) => {
+		el.style.setProperty('--severity-color-normal-bg', '#123456');
+	});
+	const color = (selector) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).backgroundColor);
+	await render();
+	assert.equal(await color('.sg-indicator.sg-severity-ok'), 'rgb(18, 52, 86)');
+	await render({ok_color: 'aabbcc'});
+	for (const selector of ['.sg-indicator.sg-severity-ok', '.sg-group-severity.sg-severity-ok',
+		'.sg-swatch.sg-severity-ok']) {
+		assert.equal(await color(selector), 'rgb(170, 187, 204)');
+	}
+	await page.locator('.sg-indicator.sg-severity-ok').first().hover();
+	assert.equal(await color('.sg-indicator-preview-swatch'), 'rgb(170, 187, 204)');
+	await render({ok_color: ''});
+	assert.equal(await color('.sg-indicator.sg-severity-ok'), 'rgb(18, 52, 86)');
+});
+
 test('links to host-filtered active problems with the configured tag filter', async () => {
 	const tags = [
 		{tag: 'scope', operator: 1, value: 'availability & health'},

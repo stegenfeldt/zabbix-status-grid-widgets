@@ -67,6 +67,9 @@ class CWidgetZabbixStatusGrid extends CWidget {
 		}
 		const content = document.createElement('div');
 		content.className = 'sg-content';
+		if (settings.ok_color) {
+			content.style.setProperty('--sg-color-ok', `#${settings.ok_color}`);
+		}
 		const maxColumns = Math.max(1, Math.min(
 			8, Math.floor(Number(settings.max_columns) || 4), limited.tree.children.length || 1
 		));
@@ -97,7 +100,9 @@ class CWidgetZabbixStatusGrid extends CWidget {
 			content.appendChild(this._message(t('No hosts match the selected tag keys.')));
 		}
 		else {
-			overview.appendChild(this._renderLegend());
+			if (settings.show_legend !== false) {
+				overview.appendChild(this._renderLegend());
+			}
 			content.appendChild(this._renderNode(limited.tree, settings, true));
 
 			if (limited.truncated) {

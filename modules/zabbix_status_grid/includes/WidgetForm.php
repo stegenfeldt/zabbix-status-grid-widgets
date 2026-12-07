@@ -5,6 +5,7 @@ namespace Modules\ZabbixStatusGrid\Includes;
 use CSettingsHelper;
 use Zabbix\Widgets\CWidgetForm;
 use Zabbix\Widgets\Fields\CWidgetFieldCheckBox;
+use Zabbix\Widgets\Fields\CWidgetFieldColor;
 use Zabbix\Widgets\Fields\CWidgetFieldIntegerBox;
 use Zabbix\Widgets\Fields\CWidgetFieldMultiSelectGroup;
 use Zabbix\Widgets\Fields\CWidgetFieldRadioButtonList;
@@ -50,12 +51,19 @@ class WidgetForm extends CWidgetForm {
 					->setDefault(0)
 			)
 			->addField(
+				(new CWidgetFieldCheckBox('show_legend', _('Show legend')))
+					->setDefault(1)
+			)
+			->addField(
 				(new CWidgetFieldCheckBox('open_problems', _('Open Problems when clicked')))
 					->setDefault(1)
 			)
 			->addField(
 				(new CWidgetFieldTextArea('hover_text', _('Hover text')))
 					->setDefault('{HOST.NAME}')
+			)
+			->addField(
+				(new CWidgetFieldColor('ok_color', _('OK color')))->allowInherited()
 			)
 			->addField(
 				(new CWidgetFieldCheckBox('patterns', _('Use pattern overlays')))

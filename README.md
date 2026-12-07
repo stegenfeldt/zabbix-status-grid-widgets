@@ -53,6 +53,8 @@ permission to view the hosts and triggers displayed by the widget.
   grouping header's severity marker. Hosts with no active problems use the OK
   color. Hovering or focusing an indicator shows an enlarged status preview,
   the host name and top problem.
+- **Show legend** controls the severity legend (shown by default).
+  **Advanced configuration → OK color** can override the default OK color.
 - **Advanced configuration → Hover text** controls the preview label and
   defaults to `{HOST.NAME}`. It supports the host, interface and inventory
   macros available to the Top hosts text column, user macros and macro

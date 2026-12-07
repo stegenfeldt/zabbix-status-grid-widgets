@@ -16,6 +16,7 @@
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['show_unspecified']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['duplicate_hosts']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['show_counts']))
+	->addField(new CWidgetFieldCheckBoxView($data['fields']['show_legend']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['open_problems']))
 	->addFieldset(
 		(new CWidgetFormFieldsetCollapsibleView(_('Advanced configuration')))
@@ -33,6 +34,7 @@
 					]))
 					->setAdaptiveWidth(ZBX_TEXTAREA_STANDARD_WIDTH)
 			)
+			->addField(new CWidgetFieldColorView($data['fields']['ok_color']))
 			->addField(new CWidgetFieldCheckBoxView($data['fields']['patterns']))
 			->addField(new CWidgetFieldSelectView($data['fields']['shape']))
 			->addField(new CWidgetFieldIntegerBoxView($data['fields']['size']))
