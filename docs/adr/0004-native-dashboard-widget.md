@@ -17,7 +17,7 @@ Package the status grid as a Zabbix frontend widget module. Fetch monitored
 hosts, tags, and active triggers through the Zabbix frontend API in the
 dashboard widget action. Use the Zabbix widget refresh cycle (60 seconds by
 default), client-side virtualization for large groups, and a configurable
-indicator cap that defaults to Zabbix's GUI search and filter limit.
+indicator cap that defaults to 2,000.
 
 ## Consequences
 

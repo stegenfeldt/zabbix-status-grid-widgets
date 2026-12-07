@@ -102,6 +102,7 @@ so existing dashboard configurations remain compatible.
 
 - [Changelog](CHANGELOG.md)
 - [Versioning](docs/versioning/README.md)
+- [Architecture decisions](docs/adr/README.md)
 - [MIT license](LICENSE)
 
 Zabbix 7.4 is licensed under AGPLv3. MIT is compatible with AGPLv3, but Zabbix

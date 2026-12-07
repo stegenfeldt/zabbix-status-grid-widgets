@@ -1,9 +1,6 @@
 # ADR 0002 — Prefer podman/podman-compose for local dev
 
-Status: Superseded
-
-The repository no longer ships the appliance compose setup or its Makefile.
-An existing Zabbix 7.4 instance can be used for development instead.
+Status: Accepted
 
 Context
 

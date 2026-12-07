@@ -10,6 +10,7 @@ Notable changes are recorded here. The format follows
 
 - MIT license, versioning guidance and AI declaration.
 - Placeholders for Trigger status grid and Item status grid.
+- Architecture decision index and successor records.
 
 ### Changed
 

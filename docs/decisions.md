@@ -14,3 +14,6 @@
   Keep Host, Trigger and Item status grids in this repository as separate
   widget modules; Zabbix registers one widget type per module manifest.
   Trigger and Item widgets remain to be designed and implemented. — copilot
+- 2026-12-07: Restored edited ADRs to their original text and recorded current
+  decisions in ADRs 0005–0008. Maintain the ADR index without editing
+  committed records. — copilot
