@@ -15,7 +15,7 @@ npm run package
 The browser tests require Playwright's Chromium (`npx playwright install chromium`).
 
 The package command creates
-`dist/zabbix-status-grid-0.1.0.zip`. The archive contains the
+`dist/zabbix-status-grid-1.0.0-rc.1.zip`. The archive contains the
 `zabbix_status_grid/` module directory at its root.
 
 ## Install
