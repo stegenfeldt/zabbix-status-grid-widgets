@@ -1,0 +1,28 @@
+# Changelog
+
+Notable changes are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## Unreleased
+
+### Added
+
+- MIT license, versioning guidance and AI declaration.
+- Placeholders for Trigger status grid and Item status grid.
+
+### Changed
+
+- Package implemented widget modules together and include the license.
+- Remove the obsolete prototype and appliance setup.
+
+## 1.0.0-rc.1 - 2026-12-07
+
+Initial release candidate; not yet tagged as a release.
+
+### Added
+
+- Host status grid with tag-based grouping, severity indicators and problem filters.
+- Responsive layouts, host selection broadcasts and links to filtered Problems.
+- Configurable hover text, indicator appearance, legend and OK color.
+- Dashboard viewer permissions, configurable limits and client-side virtualization.

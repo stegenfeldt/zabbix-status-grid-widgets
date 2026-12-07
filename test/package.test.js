@@ -1,0 +1,30 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {execFileSync} = require('node:child_process');
+
+test('package contains the license and implemented modules, not placeholders', () => {
+	const root = path.resolve(__dirname, '..');
+	const {version} = require('../package.json');
+	const archive = path.join(root, 'dist', `zabbix-status-grid-${version}.zip`);
+	execFileSync('node', [path.join(root, 'scripts/package.js')]);
+	const entries = execFileSync('unzip', ['-Z', '-1', archive], {encoding: 'utf8'}).trim().split('\n');
+
+	assert.ok(entries.includes('LICENSE'));
+	assert.ok(entries.includes('CHANGELOG.md'));
+	assert.equal(
+		execFileSync('unzip', ['-p', archive, 'LICENSE'], {encoding: 'utf8'}),
+		fs.readFileSync(path.join(root, 'LICENSE'), 'utf8')
+	);
+	for (const entry of fs.readdirSync(path.join(root, 'modules'), {withFileTypes: true})) {
+		if (!entry.isDirectory()) {
+			continue;
+		}
+		const implemented = fs.existsSync(path.join(root, 'modules', entry.name, 'manifest.json'));
+		assert.equal(entries.some((name) => name.startsWith(`${entry.name}/`)), implemented);
+		if (implemented) {
+			assert.ok(entries.includes(`${entry.name}/manifest.json`));
+		}
+	}
+});

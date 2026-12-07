@@ -1,22 +1,27 @@
 # Zabbix status grids
 
-A suite of Zabbix 7.4 dashboard widgets. **Host status grid** is implemented;
-**Trigger status grid** and **Item status grid** are planned in this repository.
-Zabbix registers one widget type per module manifest, so each widget will have
-its own module directory; the suite can be distributed in one archive. The
-existing host module ID remains unchanged for dashboard compatibility.
+A suite of Zabbix 7.4 dashboard widgets:
 
-Host status grid displays monitored hosts as severity-colored
-indicators grouped by ordered host-tag layers. The widget uses the Zabbix
-frontend API under the current viewer's session; it does not store API tokens
-or require an external service.
+- **Host status grid** displays monitored hosts as severity-colored indicators.
+- [Trigger status grid](modules/zabbix_trigger_status_grid/README.md) is a placeholder.
+- [Item status grid](modules/zabbix_item_status_grid/README.md) is a placeholder.
+
+Host status grid groups hosts by ordered tag layers. It uses the Zabbix
+frontend API under the viewer's session; it stores no API tokens and needs no
+external service.
+
+Zabbix registers one widget type per module manifest. Each widget has its own
+module directory. The host module ID remains unchanged for existing dashboards.
 
 See the Zabbix 7.4 [module manifest documentation](https://www.zabbix.com/documentation/7.4/en/devel/modules/file_structure/manifest)
 for the widget module structure.
 
 ## Build and test
 
+Install Node.js, npm, `zip` and `unzip`, then run:
+
 ```sh
+npm ci
 npm test
 npm run package
 ```
@@ -24,8 +29,8 @@ npm run package
 The browser tests require Playwright's Chromium (`npx playwright install chromium`).
 
 The package command creates
-`dist/zabbix-status-grid-1.0.0-rc.1.zip`. The archive contains module
-directories at its root; currently it includes `zabbix_status_grid/`.
+`dist/zabbix-status-grid-1.0.0-rc.1.zip`. It contains the license, changelog and
+implemented module directories at its root. Placeholder directories are excluded.
 
 ## Install
 
@@ -87,3 +92,18 @@ permission to view the hosts and triggers displayed by the widget.
 - **Indicator size** supports 4–128 pixels and reflows indicators to fit their
   available width.
 - Refresh runs at the Zabbix widget's 60-second default.
+
+## Project information
+
+- [Changelog](CHANGELOG.md)
+- [Versioning](docs/versioning/README.md)
+- [MIT license](LICENSE)
+
+Zabbix 7.4 is licensed under AGPLv3. MIT is compatible with AGPLv3, but Zabbix
+and any covered combined distribution remain subject to their own license
+obligations. See [Zabbix licensing](https://www.zabbix.com/license).
+
+## AI declaration
+
+This project was developed with assistance from GitHub Copilot. It contains
+AI-assisted code and documentation.
