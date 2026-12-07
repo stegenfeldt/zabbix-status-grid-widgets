@@ -158,6 +158,11 @@
 	font-weight: 400;
 }
 
+.sg-group-label {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
 .sg-group-severity {
 	border: 1px solid currentColor;
 	border-color: color-mix(in srgb, currentColor 65%, transparent);

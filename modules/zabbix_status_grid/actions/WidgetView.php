@@ -15,6 +15,10 @@ class WidgetView extends CControllerDashboardWidgetView {
 
 		$settings = [
 			'tag_keys' => (string) ($fields['tag_keys'] ?? 'sim-dc,sim-rack,role'),
+			'show_tag_names' => !empty($fields['show_tag_names']),
+			'problem_tags' => array_values($fields['problem_tags'] ?? []),
+			'problem_tags_evaltype' => (int) ($fields['problem_tags_evaltype'] ?? TAG_EVAL_TYPE_AND_OR),
+			'problem_view_show' => TRIGGERS_OPTION_IN_PROBLEM,
 			'show_unspecified' => !empty($fields['show_unspecified']),
 			'duplicate_hosts' => !empty($fields['duplicate_hosts']),
 			'show_counts' => !empty($fields['show_counts']),
@@ -23,7 +27,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'size' => max(8, min(28, (int) ($fields['size'] ?? 14))),
 			'max_hosts' => $max_hosts,
 			'max_columns' => max(1, min(8, (int) ($fields['max_columns'] ?? 4))),
-			'can_open_hosts' => $this->checkAccess(CRoleHelper::UI_MONITORING_HOSTS)
+			'can_open_problems' => $this->checkAccess(CRoleHelper::UI_MONITORING_PROBLEMS)
 		];
 
 		$host_params = [
@@ -47,19 +51,27 @@ class WidgetView extends CControllerDashboardWidgetView {
 		$problems = [];
 		if ($hosts) {
 			$triggers = API::Trigger()->get([
-				'output' => ['triggerid', 'description', 'priority'],
+				'output' => ['triggerid'],
 				'hostids' => array_column($hosts, 'hostid'),
 				'filter' => ['value' => TRIGGER_VALUE_TRUE],
 				'monitored' => true,
-				'expandDescription' => true,
-				'selectHosts' => ['hostid']
+				'selectHosts' => ['hostid'],
+				'preservekeys' => true
 			]);
 
-			foreach ($triggers as $trigger) {
-				$severity = (int) $trigger['priority'];
-				$description = (string) $trigger['description'];
+			$active_problems = $triggers ? API::Problem()->get([
+				'output' => ['objectid', 'name', 'severity'],
+				'hostids' => array_column($hosts, 'hostid'),
+				'objectids' => array_keys($triggers),
+				'evaltype' => $settings['problem_tags_evaltype'],
+				'tags' => $settings['problem_tags'] ?: null
+			]) : [];
 
-				foreach ($trigger['hosts'] ?? [] as $trigger_host) {
+			foreach ($active_problems as $active_problem) {
+				$severity = (int) $active_problem['severity'];
+				$description = (string) $active_problem['name'];
+
+				foreach ($triggers[$active_problem['objectid']]['hosts'] ?? [] as $trigger_host) {
 					$hostid = (string) $trigger_host['hostid'];
 					$problem = $problems[$hostid] ?? null;
 

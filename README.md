@@ -12,6 +12,8 @@ npm test
 npm run package
 ```
 
+The browser tests require Playwright's Chromium (`npx playwright install chromium`).
+
 The package command creates
 `dist/zabbix-status-grid-0.1.0.zip`. The archive contains the
 `zabbix_status_grid/` module directory at its root.
@@ -34,6 +36,11 @@ permission to view the hosts and triggers displayed by the widget.
 - **Tag keys** is a comma-separated ordered list; each key adds a nested
   grouping layer. The initial value matches the included simulated hosts:
   `sim-dc,sim-rack,role`.
+- Enable **Show tag names in group headings** to include the key alongside
+  each value.
+- **Problem tags** filters active problems using Zabbix's tag operators and
+  And/Or or Or evaluation. Empty filters include all active problems; hosts
+  with no matching problems appear as OK.
 - **Maximum columns** caps top-level groups at 1–8 equal-width columns
   (default 4). The layout reduces column count as the widget narrows; nested
   groups flow into cards when their container has enough width.
@@ -42,11 +49,11 @@ permission to view the hosts and triggers displayed by the widget.
 - Hosts with multiple values for a tag are shown under their first sorted value by
   default. Enable **Show hosts in every matching tag value** to duplicate them
   into each matching branch.
-- The most severe active trigger determines each host's color and each
+- The most severe matching active problem determines each host's color and each
   grouping header's severity marker. Hosts with no active problems use the OK
   color. Hovering shows the host and top problem; selecting an indicator opens
-  that host's Zabbix dashboard in a new tab when the viewer has host-page
-  access.
+  the Problems view filtered to that host and the widget's problem tags in a
+  new tab when the viewer has Problems-page access.
 - Severity sorting is applied within groups. Large host groups are
   virtualized; the configurable indicator cap defaults to 2,000.
 - Refresh runs at the Zabbix widget's 60-second default.

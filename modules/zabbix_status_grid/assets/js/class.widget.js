@@ -33,7 +33,9 @@ class CWidgetZabbixStatusGrid extends CWidget {
 		const limited = model.limitTree(tree, settings.max_hosts ?? 2000);
 		const content = document.createElement('div');
 		content.className = 'sg-content';
-		const maxColumns = Math.max(1, Math.min(8, Math.floor(Number(settings.max_columns) || 4)));
+		const maxColumns = Math.max(1, Math.min(
+			8, Math.floor(Number(settings.max_columns) || 4), limited.tree.children.length || 1
+		));
 		content.style.setProperty('--sg-max-columns', String(maxColumns));
 
 		const summary = document.createElement('div');
@@ -132,7 +134,10 @@ class CWidgetZabbixStatusGrid extends CWidget {
 			heading.appendChild(status);
 
 			const labelElement = document.createElement('span');
-			labelElement.textContent = label;
+			labelElement.className = 'sg-group-label';
+			labelElement.textContent = !isRoot && settings.show_tag_names
+				? `${node.key}: ${label}`
+				: label;
 			heading.appendChild(labelElement);
 		}
 
@@ -238,8 +243,8 @@ class CWidgetZabbixStatusGrid extends CWidget {
 	}
 
 	_renderIndicator(host, settings) {
-		const canOpenHosts = Boolean(settings.can_open_hosts);
-		const indicator = document.createElement(canOpenHosts ? 'a' : 'span');
+		const canOpenProblems = Boolean(settings.can_open_problems);
+		const indicator = document.createElement(canOpenProblems ? 'a' : 'span');
 		const severity = host.severity === null || host.severity === undefined
 			? null
 			: Number(host.severity);
@@ -260,10 +265,20 @@ class CWidgetZabbixStatusGrid extends CWidget {
 		indicator.setAttribute('aria-label', indicator.title);
 		indicator.setAttribute('role', 'listitem');
 
-		if (canOpenHosts) {
+		if (canOpenProblems) {
 			const url = new URL('zabbix.php', window.location.href);
-			url.searchParams.set('action', 'host.dashboard.view');
-			url.searchParams.set('hostid', host.id);
+			url.searchParams.set('action', 'problem.view');
+			url.searchParams.set('filter_set', '1');
+			url.searchParams.set('show', String(settings.problem_view_show));
+			url.searchParams.set('show_suppressed', '1');
+			url.searchParams.set('show_symptoms', '1');
+			url.searchParams.set('hostids[]', host.id);
+			url.searchParams.set('evaltype', String(settings.problem_tags_evaltype));
+			for (const [index, tag] of (settings.problem_tags ?? []).entries()) {
+				for (const field of ['tag', 'operator', 'value']) {
+					url.searchParams.set(`tags[${index}][${field}]`, String(tag[field]));
+				}
+			}
 			indicator.href = url.toString();
 			indicator.target = '_blank';
 			indicator.rel = 'noopener noreferrer';

@@ -6,7 +6,9 @@ use Zabbix\Widgets\CWidgetForm;
 use Zabbix\Widgets\Fields\CWidgetFieldCheckBox;
 use Zabbix\Widgets\Fields\CWidgetFieldIntegerBox;
 use Zabbix\Widgets\Fields\CWidgetFieldMultiSelectGroup;
+use Zabbix\Widgets\Fields\CWidgetFieldRadioButtonList;
 use Zabbix\Widgets\Fields\CWidgetFieldSelect;
+use Zabbix\Widgets\Fields\CWidgetFieldTags;
 use Zabbix\Widgets\Fields\CWidgetFieldTextBox;
 
 class WidgetForm extends CWidgetForm {
@@ -19,6 +21,19 @@ class WidgetForm extends CWidgetForm {
 			->addField(
 				(new CWidgetFieldTextBox('tag_keys', _('Tag keys (in layer order)')))
 					->setDefault('sim-dc,sim-rack,role')
+			)
+			->addField(
+				(new CWidgetFieldCheckBox('show_tag_names', _('Show tag names in group headings')))
+					->setDefault(0)
+			)
+			->addField(
+				(new CWidgetFieldRadioButtonList('problem_tags_evaltype', _('Problem tags'), [
+					TAG_EVAL_TYPE_AND_OR => _('And/Or'),
+					TAG_EVAL_TYPE_OR => _('Or')
+				]))->setDefault(TAG_EVAL_TYPE_AND_OR)
+			)
+			->addField(
+				new CWidgetFieldTags('problem_tags')
 			)
 			->addField(
 				(new CWidgetFieldCheckBox('show_unspecified', _('Show hosts with missing tags')))
