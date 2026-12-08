@@ -21,7 +21,7 @@ for the widget module structure.
 
 ## Build and test
 
-Install Node.js, npm, `zip` and `unzip`, then run:
+Install Git, Node.js, npm, `zip` and `unzip`, then run:
 
 ```sh
 npm ci
@@ -48,6 +48,8 @@ only on a development instance where those changes are acceptable.
 The package command creates
 `dist/zabbix-status-grid-1.0.0-rc.3.zip`. It contains the license, changelog and
 all three module directories at its root.
+The package includes tracked module files from the working tree; stage new
+module files before building. It does not include untracked or ignored files.
 
 ## Install
 
@@ -129,6 +131,7 @@ ADRs remain in the repository.
 ## Project information
 
 - [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md)
 - [Documentation home](docs/index.md)
 - [Versioning](docs/versioning/README.md)
 - [Architecture decisions](docs/adr/README.md)

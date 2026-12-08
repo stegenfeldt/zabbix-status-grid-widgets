@@ -38,3 +38,27 @@ test('package contains the license and implemented modules, not placeholders', (
 		}
 	}
 });
+
+test('package excludes untracked and ignored files in module directories', () => {
+	const root = path.resolve(__dirname, '..');
+	const {version} = require('../package.json');
+	const directory = path.join(root, 'modules/zabbix_host_status_grid');
+	const fixtures = ['untracked-package-test.tmp', '.env.package-test'].map((name) => path.join(directory, name));
+	const created = [];
+	try {
+		for (const fixture of fixtures) {
+			fs.writeFileSync(fixture, 'local-only', {flag: 'wx'});
+			created.push(fixture);
+		}
+		execFileSync('node', [path.join(root, 'scripts/package.js')]);
+		const entries = execFileSync('unzip', ['-Z', '-1',
+			path.join(root, 'dist', `zabbix-status-grid-${version}.zip`)], {encoding: 'utf8'});
+		assert.ok(!entries.includes('untracked-package-test.tmp'));
+		assert.ok(!entries.includes('.env.package-test'));
+	}
+	finally {
+		for (const fixture of created) {
+			fs.unlinkSync(fixture);
+		}
+	}
+});

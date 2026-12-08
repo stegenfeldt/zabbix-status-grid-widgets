@@ -10,10 +10,12 @@ Notable changes are recorded here. The format follows
 
 - User guides and screenshots for Host, Trigger and Item status grids.
 - GitHub Pages documentation using Just the Docs with automatic light/dark colors.
+- Contributor guidance for the Git workflow and commit message format.
 
 ### Changed
 
 - Position indicator previews beside the indicator in all three grids.
+- Package tracked module files only, excluding local untracked files.
 - Identify `stegenfeldt` as the author in widget manifests.
 - Let Item grid clicks open Problems, open History, or select without navigation,
   independently of the coloring mode.
