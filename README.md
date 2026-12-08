@@ -118,9 +118,18 @@ so existing dashboard configurations remain compatible.
 Existing widgets without explicit size or OK color values adopt these defaults;
 saved overrides remain.
 
+## Publish documentation
+
+In the repository's **Settings → Pages**, choose **Deploy from a branch** and
+select the publishing branch and its `/docs` folder. GitHub Pages builds the
+site with Jekyll and Just the Docs. The site follows the visitor's light or
+dark system preference. It publishes the user guides; development notes and
+ADRs remain in the repository.
+
 ## Project information
 
 - [Changelog](CHANGELOG.md)
+- [Documentation home](docs/index.md)
 - [Versioning](docs/versioning/README.md)
 - [Architecture decisions](docs/adr/README.md)
 - [MIT license](LICENSE)

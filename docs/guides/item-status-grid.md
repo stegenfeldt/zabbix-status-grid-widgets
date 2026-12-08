@@ -1,3 +1,8 @@
+---
+title: Item status grid
+nav_order: 4
+---
+
 # Item status grid
 
 Item status grid shows monitored items as indicators colored by related
@@ -7,7 +12,7 @@ problems or by their latest numeric values.
 
 ## Set up
 
-1. [Install and enable](../../README.md#install) Item status grid.
+1. [Install and enable](../index.md#install) Item status grid.
 2. Edit a dashboard, add a widget, and select **Item status grid**.
 3. Optionally filter by **Host groups**, **Host tags**, **Item name pattern**
    and **Item tags**.

@@ -9,6 +9,7 @@ Notable changes are recorded here. The format follows
 ### Added
 
 - User guides and screenshots for Host, Trigger and Item status grids.
+- GitHub Pages documentation using Just the Docs with automatic light/dark colors.
 
 ### Changed
 

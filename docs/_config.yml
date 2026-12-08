@@ -1,0 +1,19 @@
+title: Zabbix status grids
+description: User documentation for the Zabbix status grid widgets.
+remote_theme: just-the-docs/just-the-docs@v0.10.1
+plugins:
+  - jekyll-remote-theme
+  - jekyll-relative-links
+  - jekyll-include-cache
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+exclude:
+  - adr
+  - decisions.md
+  - policies.md
+  - versioning
+  - zabbix-developer-guide.md
+  - zabbix-docs-source.txt

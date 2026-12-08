@@ -1,3 +1,8 @@
+---
+title: Host status grid
+nav_order: 2
+---
+
 # Host status grid
 
 Host status grid shows monitored hosts as indicators grouped by host tags.
@@ -8,7 +13,7 @@ problem, or the OK color when there are no matching problems.
 
 ## Set up
 
-1. [Install and enable](../../README.md#install) Host status grid.
+1. [Install and enable](../index.md#install) Host status grid.
 2. Edit a dashboard, add a widget, and select **Host status grid**.
 3. Optionally select **Host groups** to limit the monitored hosts.
 4. Enter comma-separated **Tag keys (in layer order)**, such as

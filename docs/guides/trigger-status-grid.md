@@ -1,3 +1,8 @@
+---
+title: Trigger status grid
+nav_order: 3
+---
+
 # Trigger status grid
 
 Trigger status grid shows monitored triggers as severity-colored indicators.
@@ -8,7 +13,7 @@ templates and trigger items.
 
 ## Set up
 
-1. [Install and enable](../../README.md#install) Trigger status grid.
+1. [Install and enable](../index.md#install) Trigger status grid.
 2. Edit a dashboard, add a widget, and select **Trigger status grid**.
 3. Optionally filter by **Host groups**, **Host tags**, **Trigger name
    pattern** and **Trigger tags**.
