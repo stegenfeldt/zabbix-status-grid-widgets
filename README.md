@@ -1,6 +1,6 @@
 # Zabbix status grids
 
-A suite of Zabbix 7.4 dashboard widgets:
+A suite of Zabbix dashboard widgets, tested with Zabbix 7.4.16 and 8.0.0:
 
 - [Host status grid](docs/guides/host-status-grid.md) displays monitored hosts
   as severity-colored indicators.
@@ -48,14 +48,14 @@ dashboard, then deletes the dashboard, triggers and items. Run these tests
 only on a development instance where those changes are acceptable.
 
 The package command creates
-`dist/zabbix-status-grid-1.0.0-rc.3.zip`. It contains the license, changelog and
+`dist/zabbix-status-grid-1.0.0.zip`. It contains the license, changelog and
 all three module directories at its root.
 The package includes tracked module files from the working tree; stage new
 module files before building. It does not include untracked or ignored files.
 
 To generate an SPDX JSON SBOM for the actual package, install
 [Syft](https://github.com/anchore/syft), then run `make sbom`. This rebuilds
-the package and writes `dist/zabbix-status-grid-1.0.0-rc.3.spdx.json` beside
+the package and writes `dist/zabbix-status-grid-1.0.0.spdx.json` beside
 it. Attach both files to the release. The SBOM lists packaged files and
 discovered components, not development dependencies or the customer's Zabbix
 installation. Review it for components automatic detection may have missed.
@@ -69,8 +69,9 @@ Rebuilding the package removes its old SBOM; run `make sbom` to regenerate it.
    and enable the desired status grids.
 3. Add a status grid widget to a dashboard and configure its tag layers.
 
-The widgets need a Zabbix 7.4 frontend. Dashboard viewers need permission to
-view the displayed hosts, triggers and items, as well as any linked pages.
+The widgets were tested with Zabbix 7.4.16 and 8.0.0. Dashboard viewers need
+permission to view the displayed hosts, triggers and items, as well as any
+linked pages.
 
 If upgrading from the former `zabbix_status_grid/` directory, disable the old
 module, replace that directory with `zabbix_host_status_grid/`, then scan and
@@ -147,7 +148,7 @@ ADRs remain in the repository.
 - [Architecture decisions](docs/adr/README.md)
 - [MIT license](LICENSE)
 
-Zabbix 7.4 is licensed under AGPLv3. MIT is compatible with AGPLv3, but Zabbix
+Zabbix is licensed under AGPLv3. MIT is compatible with AGPLv3, but Zabbix
 and any covered combined distribution remain subject to their own license
 obligations. See [Zabbix licensing](https://www.zabbix.com/license).
 

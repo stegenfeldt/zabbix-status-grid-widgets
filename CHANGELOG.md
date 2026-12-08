@@ -6,6 +6,11 @@ Notable changes are recorded here. The format follows
 
 ## Unreleased
 
+## 1.0.0 - 2026-12-08
+
+First stable release. Host, Trigger and Item status grids were tested with
+Zabbix 7.4.16 and 8.0.0 in Microsoft Edge.
+
 ### Added
 
 - User guides and screenshots for Host, Trigger and Item status grids.
@@ -56,7 +61,7 @@ Notable changes are recorded here. The format follows
 
 ## 1.0.0-rc.1 - 2026-12-07
 
-Initial release candidate; not yet tagged as a release.
+Initial release candidate.
 
 ### Added
 

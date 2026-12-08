@@ -2,12 +2,8 @@
 
 ## Git workflow
 
-The first `1.0.0` release is being prepared on `dev`. Until then, changes may
-be made directly on `dev`. Contributors can also open a pull request targeting
-`dev`.
-
-After `1.0.0`, create a short-lived branch from `dev` for each feature or fix,
-and open a pull request targeting `dev`. Squash-merge each completed change
+Create a short-lived branch from `dev` for each feature or fix, and open a
+pull request targeting `dev`. Squash-merge each completed change
 into `dev`. Releases are squash-merged from `dev` into `main` and tagged on
 `main`. See [versioning](docs/versioning/README.md) for release preparation.
 

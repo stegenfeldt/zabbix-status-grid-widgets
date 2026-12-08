@@ -20,8 +20,9 @@ items. Each widget groups indicators by tags and shows status at a glance.
    and enable the desired status grids.
 3. Add a status grid widget to a dashboard and configure its tag layers.
 
-The widgets need a Zabbix 7.4 frontend. Dashboard viewers need permission to
-view the displayed hosts, triggers and items, as well as any linked pages.
+The widgets were tested with Zabbix 7.4.16 and 8.0.0. Dashboard viewers need
+permission to view the displayed hosts, triggers and items, as well as any
+linked pages.
 
 If upgrading from the former `zabbix_status_grid/` directory, disable the old
 module, replace that directory with `zabbix_host_status_grid/`, then scan and
