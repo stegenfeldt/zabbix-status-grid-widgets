@@ -12,6 +12,10 @@ Notable changes are recorded here. The format follows
   independently of the coloring mode.
 - Open Graph by default for numeric Item grid history links.
 
+### Fixed
+
+- Resolve Host grid hover text with the Zabbix 8.0 macro resolver.
+
 ## 1.0.0-rc.3 - 2026-12-07
 
 ### Added

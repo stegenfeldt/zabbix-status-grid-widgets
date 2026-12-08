@@ -55,11 +55,13 @@ class WidgetView extends CControllerDashboardWidgetView {
 		}
 
 		$hover_text = (string) ($fields['hover_text'] ?? '{HOST.NAME}');
-		$hover_labels = $hosts
-			? CMacrosResolverHelper::resolveWidgetTopHostsTextColumns(
-				[$hover_text], array_column($hosts, 'hostid')
-			)[0]
-			: [];
+		$hover_labels = [];
+		if ($hosts) {
+			$hostids = array_column($hosts, 'hostid');
+			$hover_labels = method_exists(CMacrosResolverHelper::class, 'resolveHostMacros')
+				? CMacrosResolverHelper::resolveHostMacros([$hover_text], $hostids)[0]
+				: CMacrosResolverHelper::resolveWidgetTopHostsTextColumns([$hover_text], $hostids)[0];
+		}
 
 		$problems = [];
 		if ($hosts) {

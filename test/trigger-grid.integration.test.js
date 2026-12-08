@@ -287,7 +287,8 @@ test('Host tag filters and appearance defaults work in both grids', {
 	for (const [name, type, fields] of [
 		['Host defaults', 'zabbix_status_grid', []],
 		['Host overrides', 'zabbix_status_grid', [
-			{type: 0, name: 'size', value: 32}, {type: 1, name: 'ok_color', value: 'AABBCC'}
+			{type: 0, name: 'size', value: 32}, {type: 1, name: 'ok_color', value: 'AABBCC'},
+			{type: 1, name: 'hover_text', value: '{{HOST.NAME}.regsub("^(.*)$", "prefix-\\1")}'}
 		]],
 		['Trigger overrides', 'zabbix_trigger_status_grid', [
 			{type: 0, name: 'size', value: 6}, {type: 1, name: 'ok_color', value: '123456'}
@@ -364,6 +365,13 @@ test('Host tag filters and appearance defaults work in both grids', {
 			[24, '9CCC65']);
 		assert.deepEqual([responses.get('Host overrides').settings.size, responses.get('Host overrides').settings.ok_color],
 			[32, 'AABBCC']);
+		assert.ok(responses.get('Host defaults').hosts.length);
+		for (const host of responses.get('Host defaults').hosts) {
+			assert.equal(host.hover_text, host.name);
+		}
+		for (const host of responses.get('Host overrides').hosts) {
+			assert.equal(host.hover_text, `prefix-${host.name}`);
+		}
 		assert.deepEqual([responses.get('Trigger overrides').settings.size, responses.get('Trigger overrides').settings.ok_color],
 			[6, '123456']);
 		assert.equal(responses.get('Inherited OK color').settings.ok_color, '');
