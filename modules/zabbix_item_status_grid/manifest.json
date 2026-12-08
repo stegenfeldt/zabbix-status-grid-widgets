@@ -4,9 +4,10 @@
   "type": "widget",
   "name": "Item status grid",
   "namespace": "ZabbixItemStatusGrid",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "stegenfeldt",
   "description": "Hierarchical item grid with problem or value-based status.",
+  "url": "https://stegenfeldt.github.io/zabbix-status-grid-widgets/",
   "widget": {
     "name": "Item status grid",
     "size": {"width": 36, "height": 10},
