@@ -1,0 +1,38 @@
+{
+  "manifest_version": 2.0,
+  "id": "zabbix_status_grid",
+  "type": "widget",
+  "name": "Host status grid",
+  "namespace": "ZabbixStatusGrid",
+  "version": "1.0.0",
+  "author": "stegenfeldt",
+  "description": "Hierarchical host health grid grouped by host tags.",
+  "widget": {
+    "name": "Host status grid",
+    "size": {
+      "width": 36,
+      "height": 10
+    },
+    "form_class": "WidgetForm",
+    "js_class": "CWidgetZabbixStatusGrid",
+    "refresh_rate": 60,
+    "out": [
+      {"type": "_hostid"},
+      {"type": "_hostids"}
+    ]
+  },
+  "actions": {
+    "widget.zabbix_status_grid.view": {
+      "class": "WidgetView"
+    }
+  },
+  "assets": {
+    "css": [
+      "widget.css"
+    ],
+    "js": [
+      "status-grid-model.js",
+      "class.widget.js"
+    ]
+  }
+}

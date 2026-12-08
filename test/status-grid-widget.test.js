@@ -1,0 +1,602 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const {chromium} = require('playwright');
+
+const modulePath = path.join(__dirname, '../modules/zabbix_host_status_grid');
+const triggerModulePath = path.join(__dirname, '../modules/zabbix_trigger_status_grid');
+const itemModulePath = path.join(__dirname, '../modules/zabbix_item_status_grid');
+const manifest = require('../modules/zabbix_host_status_grid/manifest.json');
+let browser;
+let page;
+
+const hosts = [
+	{id: '1', name: 'one', severity: 2, problem: 'Disk', tags: [
+		{tag: 'sim-dc', value: '1'}, {tag: 'role', value: 'web'}
+	]},
+	{id: '2', name: 'two', severity: null, tags: [
+		{tag: 'sim-dc', value: '2'}, {tag: 'role', value: 'db'}
+	]}
+];
+
+const settings = {
+	tag_keys: 'sim-dc,role',
+	max_hosts: 2000,
+	max_columns: 4,
+	show_tag_names: false,
+	can_open_problems: true,
+	problem_view_show: 3,
+	problem_tags_evaltype: 0,
+	problem_tags: [],
+	open_problems: true
+};
+
+test.before(async () => {
+	browser = await chromium.launch({headless: true});
+});
+
+test.beforeEach(async () => {
+	page = await browser.newPage({viewport: {width: 1600, height: 900}});
+	await page.context().route('http://widget.test/**', (route) => route.fulfill({
+		contentType: 'text/html',
+		body: '<div class="widget-body" style="width: 1200px"><div class="sg-root"></div></div>'
+	}));
+	await page.goto('http://widget.test/dashboard');
+	await page.addStyleTag({content: 'button { min-width: 24px; }'});
+	await page.addStyleTag({path: path.join(modulePath, 'assets/css/widget.css')});
+	await page.addScriptTag({content: `
+		window.broadcasts = [];
+		window.referred = false;
+		window.CWidgetsData = {DATA_TYPE_HOST_ID: '_hostid', DATA_TYPE_HOST_IDS: '_hostids',
+			DATA_TYPE_ITEM_ID: '_itemid', DATA_TYPE_ITEM_IDS: '_itemids'};
+		window.CWidget = class {
+			onInitialize() {}
+			onResize() {}
+			onDeactivate() {}
+			onDestroy() {}
+			onClearContents() {}
+			isReferred() { return window.referred; }
+			broadcast(data) { window.broadcasts.push(data); }
+		};
+		window.t = (value) => value;
+	`});
+	await page.addScriptTag({path: path.join(modulePath, 'assets/js/status-grid-model.js')});
+	await page.addScriptTag({path: path.join(modulePath, 'assets/js/class.widget.js')});
+});
+
+test.afterEach(async () => {
+	await page.close();
+});
+
+test.after(async () => {
+	await browser.close();
+});
+
+async function render(overrides = {}, selectedHosts = hosts) {
+	await page.evaluate(({settings, hosts}) => {
+		const widget = new CWidgetZabbixStatusGrid();
+		widget.onInitialize();
+		widget._body = document.querySelector('.widget-body');
+		widget._lastResponse = {settings, hosts};
+		window.widget = widget;
+		widget._render(widget._lastResponse);
+	}, {settings: {...settings, ...overrides}, hosts: selectedHosts});
+}
+
+async function assertPreviewPosition(indicator) {
+	const preview = await page.locator('.sg-indicator-preview').boundingBox();
+	const target = await indicator.boundingBox();
+	const viewport = page.viewportSize();
+	assert.ok(preview.x >= 0 && preview.y >= 0);
+	assert.ok(preview.x + preview.width <= viewport.width && preview.y + preview.height <= viewport.height);
+	assert.ok(preview.x + preview.width <= target.x || preview.x >= target.x + target.width
+		|| preview.y + preview.height <= target.y || preview.y >= target.y + target.height);
+}
+
+test('caps columns at the number of groups and responds to widget width', async () => {
+	await render();
+	const root = page.locator('.sg-root-group');
+	const columns = () => root.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+	assert.equal(await columns(), 2);
+
+	await page.locator('.widget-body').evaluate((el) => { el.style.width = '400px'; });
+	assert.equal(await columns(), 1);
+	await page.locator('.widget-body').evaluate((el) => { el.style.width = '1200px'; });
+	assert.equal(await columns(), 2);
+
+	await render({max_columns: 1});
+	assert.equal(await columns(), 1);
+	await render({}, hosts.slice(0, 1));
+	assert.equal(await columns(), 1);
+	await render({max_hosts: 1});
+	assert.equal(await columns(), 1);
+});
+
+test('shows tag names only when enabled, including nested groups', async () => {
+	await render();
+	assert.equal(await page.locator('.sg-group[data-level="0"] > .sg-group-heading').first().innerText(), '1');
+	await render({show_tag_names: true});
+	assert.equal(await page.locator('.sg-group[data-level="0"] > .sg-group-heading').first().innerText(), 'sim-dc: 1');
+	assert.equal(await page.locator('.sg-group[data-level="1"] > .sg-group-heading').first().innerText(), 'role: web');
+});
+
+test('legend is shown by default and can be hidden without hiding the summary', async () => {
+	await render();
+	assert.equal(await page.locator('.sg-legend-item').count(), 7);
+	await render({show_legend: false});
+	assert.equal(await page.locator('.sg-legend').count(), 0);
+	assert.match(await page.locator('.sg-summary').innerText(), /Showing 2 of 2/);
+	await render({show_legend: true});
+	assert.equal(await page.locator('.sg-legend-item').count(), 7);
+});
+
+test('summary sits in the footer below host counts and remains reachable when content overflows', async () => {
+	await page.addStyleTag({content: 'footer { min-width: 1200px; padding: 55px 10px 10px; }'});
+	await page.locator('.widget-body').evaluate((el) => {
+		el.style.height = '600px';
+		el.style.overflowY = 'auto';
+	});
+	await render({show_counts: true});
+	const summary = page.locator('.sg-content > .sg-summary');
+	assert.equal(await summary.innerText(), 'Showing 2 of 2 indicators.');
+	assert.equal(await page.locator('.sg-root-group > .sg-group-heading .sg-count').innerText(), '2 hosts');
+	let positions = await page.evaluate(() => {
+		const body = document.querySelector('.widget-body').getBoundingClientRect();
+		const group = document.querySelector('.sg-root-group').getBoundingClientRect();
+		const footer = document.querySelector('.sg-summary').getBoundingClientRect();
+		return {body: body.toJSON(), group: group.toJSON(), footer: footer.toJSON()};
+	});
+	assert.ok(positions.footer.top >= positions.group.bottom);
+	assert.ok(positions.body.bottom - positions.footer.bottom <= 11);
+
+	await page.locator('.widget-body').evaluate((el) => { el.style.height = '100px'; });
+	await summary.scrollIntoViewIfNeeded();
+	positions = await page.evaluate(() => ({
+		body: document.querySelector('.widget-body').getBoundingClientRect().toJSON(),
+		footer: document.querySelector('.sg-summary').getBoundingClientRect().toJSON()
+	}));
+	assert.ok(positions.footer.bottom <= positions.body.bottom);
+	await render({show_legend: false}, []);
+	assert.equal(await summary.innerText(), 'Showing 0 of 0 indicators.');
+});
+
+test('OK color overrides the inherited color for indicators, groups, legend and preview', async () => {
+	await page.locator('.sg-root').evaluate((el) => {
+		el.style.setProperty('--severity-color-normal-bg', '#123456');
+	});
+	const color = (selector) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).backgroundColor);
+	await render();
+	assert.equal(await color('.sg-indicator.sg-severity-ok'), 'rgb(18, 52, 86)');
+	await render({ok_color: 'aabbcc'});
+	for (const selector of ['.sg-indicator.sg-severity-ok', '.sg-group-severity.sg-severity-ok',
+		'.sg-swatch.sg-severity-ok']) {
+		assert.equal(await color(selector), 'rgb(170, 187, 204)');
+	}
+	await page.locator('.sg-indicator.sg-severity-ok').first().hover();
+	assert.equal(await color('.sg-indicator-preview-swatch'), 'rgb(170, 187, 204)');
+	await render({ok_color: ''});
+	assert.equal(await color('.sg-indicator.sg-severity-ok'), 'rgb(18, 52, 86)');
+});
+
+test('links to host-filtered active problems with the configured tag filter', async () => {
+	const tags = [
+		{tag: 'scope', operator: 1, value: 'availability & health'},
+		{tag: 'team/name', operator: 4, value: ''}
+	];
+	await render({problem_tags: tags, problem_tags_evaltype: 2});
+	const url = new URL(await page.locator('.sg-indicator').first().getAttribute('href'));
+	assert.equal(url.searchParams.get('action'), 'problem.view');
+	assert.equal(url.searchParams.get('hostids[]'), '1');
+	assert.equal(url.searchParams.get('show'), '3');
+	assert.equal(url.searchParams.get('filter_set'), '1');
+	assert.equal(url.searchParams.get('show_suppressed'), '1');
+	assert.equal(url.searchParams.get('show_symptoms'), '1');
+	assert.equal(url.searchParams.get('evaltype'), '2');
+	for (const [index, tag] of tags.entries()) {
+		for (const [field, value] of Object.entries(tag)) {
+			assert.equal(url.searchParams.get(`tags[${index}][${field}]`), String(value));
+		}
+	}
+
+	await render();
+	const unfiltered = new URL(await page.locator('.sg-indicator').first().getAttribute('href'));
+	assert.equal([...unfiltered.searchParams.keys()].filter((key) => key.startsWith('tags[')).length, 0);
+
+	await render({can_open_problems: false});
+	assert.equal(await page.locator('a.sg-indicator').count(), 0);
+	assert.equal(await page.locator('button.sg-indicator').count(), 2);
+	await page.locator('button.sg-indicator').first().click();
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['1'], _hostids: ['1']});
+});
+
+test('cards link to their displayed hosts with the configured problem tags', async () => {
+	const selectedHosts = [...hosts, {
+		id: '3', name: 'three', severity: null, tags: [
+			{tag: 'sim-dc', value: '1'}, {tag: 'role', value: 'db'}
+		]
+	}];
+	await render({problem_tags: [{tag: 'scope', operator: 1, value: 'availability'}]}, selectedHosts);
+	const group = page.locator('.sg-group[data-level="0"]').first();
+	const groupUrl = new URL(await group.locator(':scope > .sg-group-heading .sg-group-link').getAttribute('href'));
+	assert.deepEqual(groupUrl.searchParams.getAll('hostids[]').sort(), ['1', '3']);
+	assert.equal(groupUrl.searchParams.get('tags[0][value]'), 'availability');
+
+	const child = group.locator('.sg-group[data-level="1"]').first();
+	const childUrl = new URL(await child.locator(':scope > .sg-group-heading .sg-group-link').getAttribute('href'));
+	assert.deepEqual(childUrl.searchParams.getAll('hostids[]'), ['3']);
+	const popupPromise = page.waitForEvent('popup');
+	await child.click({position: {x: 2, y: 2}});
+	const popup = await popupPromise;
+	await popup.waitForLoadState();
+	assert.deepEqual(new URL(popup.url()).searchParams.getAll('hostids[]'), ['3']);
+	await popup.close();
+
+	await render({max_hosts: 1}, selectedHosts);
+	const limitedUrl = new URL(await page.locator('.sg-group-link').first().getAttribute('href'));
+	assert.deepEqual(limitedUrl.searchParams.getAll('hostids[]'), ['1']);
+});
+
+test('indicator selection broadcasts without navigation when navigation is disabled', async () => {
+	await render({open_problems: false});
+	assert.equal(await page.locator('.sg-group-link').count(), 0);
+	const buttons = page.locator('button.sg-indicator');
+	assert.equal(await buttons.count(), 2);
+	assert.equal((await buttons.first().boundingBox()).width, 24);
+	await buttons.first().focus();
+	await page.keyboard.press('Enter');
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['1'], _hostids: ['1']});
+	assert.equal(await buttons.first().getAttribute('aria-pressed'), 'true');
+	assert.equal(await buttons.nth(1).getAttribute('aria-pressed'), 'false');
+
+	await page.evaluate(() => widget.onResize());
+	assert.equal(await page.locator('button.sg-indicator').first().getAttribute('aria-pressed'), 'true');
+	await page.locator('button.sg-indicator').nth(1).focus();
+	await page.keyboard.press('Space');
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['2'], _hostids: ['2']});
+	await page.evaluate(() => {
+		widget._lastResponse.hosts = widget._lastResponse.hosts.filter((host) => host.id !== '2');
+		widget._render(widget._lastResponse);
+	});
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: [], _hostids: []});
+});
+
+test('indicator navigation also selects host and does not open its parent card', async () => {
+	await render({open_problems: undefined});
+	const popupPromise = page.waitForEvent('popup');
+	await page.locator('.sg-indicator').first().click();
+	const popup = await popupPromise;
+	await popup.waitForLoadState();
+	assert.deepEqual(new URL(popup.url()).searchParams.getAll('hostids[]'), ['1']);
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['1'], _hostids: ['1']});
+	assert.equal(await page.locator('.sg-indicator').first().getAttribute('aria-current'), 'true');
+	await popup.close();
+});
+
+test('referred widgets receive a default host and updated selection', async () => {
+	assert.deepEqual(manifest.widget.out.map(({type}) => type), ['_hostid', '_hostids']);
+	await page.evaluate(() => { window.referred = true; });
+	await render({open_problems: false});
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['1'], _hostids: ['1']});
+	assert.equal(await page.locator('.sg-indicator').first().getAttribute('aria-pressed'), 'true');
+	await page.evaluate(() => {
+		widget._lastResponse.hosts = widget._lastResponse.hosts.filter((host) => host.id !== '1');
+		widget._render(widget._lastResponse);
+	});
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.slice(-2)), [
+		{_hostid: [], _hostids: []}, {_hostid: ['2'], _hostids: ['2']}
+	]);
+});
+
+test('selection marks duplicate indicators and survives re-rendering', async () => {
+	const duplicateHost = {
+		id: '1', name: 'one', severity: null, tags: [
+			{tag: 'sim-dc', value: '1'}, {tag: 'sim-dc', value: '2'}, {tag: 'role', value: 'web'}
+		]
+	};
+	await render({open_problems: false, duplicate_hosts: true}, [duplicateHost]);
+	await page.locator('.sg-indicator').first().click();
+	assert.equal(await page.locator('.sg-indicator.sg-selected').count(), 2);
+	await page.evaluate(() => widget.onResize());
+	assert.equal(await page.locator('.sg-indicator.sg-selected').count(), 2);
+});
+
+test('hover and keyboard focus show a safe, offset host preview', async () => {
+	await render({open_problems: false}, [
+		{...hosts[0], hover_text: 'Custom <host>\nline two'}, hosts[1]
+	]);
+	const indicator = page.locator('.sg-indicator').first();
+	const preview = page.locator('.sg-indicator-preview');
+	await indicator.hover();
+	assert.equal(await preview.locator('.sg-indicator-preview-label').innerText(), 'Custom <host>\nline two');
+	assert.equal(await preview.locator('.sg-indicator-preview-label host').count(), 0);
+	assert.equal(await preview.locator('.sg-indicator-preview-status').innerText(), 'Warning - Disk');
+	assert.match(await indicator.getAttribute('aria-label'), /Custom <host>[\s\S]*one: Warning - Disk/);
+	assert.equal(await preview.locator('.sg-indicator-preview-swatch').evaluate((el) => el.offsetWidth), 48);
+	await assertPreviewPosition(indicator);
+	await page.mouse.move(0, 0);
+	assert.equal(await preview.count(), 0);
+
+	await page.locator('.sg-indicator').nth(1).focus();
+	assert.equal(await preview.locator('.sg-indicator-preview-label').innerText(), 'two');
+	await page.keyboard.press('Escape');
+	assert.equal(await preview.count(), 0);
+	await indicator.focus();
+	assert.equal(await preview.count(), 1);
+	await page.evaluate(() => widget.onDeactivate());
+	assert.equal(await preview.count(), 0);
+});
+
+test('preview stays off indicators at viewport edges and in constrained space', async () => {
+	await page.setViewportSize({width: 300, height: 160});
+	await render({tag_keys: '', open_problems: false, size: 128}, [
+		{...hosts[0], hover_text: 'A long preview label '.repeat(30)}
+	]);
+	const indicator = page.locator('.sg-indicator');
+	for (const position of [
+		{left: 4, top: 4},
+		{left: 168, top: 4},
+		{left: 4, top: 28},
+		{left: 168, top: 28},
+		{left: 86, top: 16}
+	]) {
+		await indicator.evaluate((el, position) => {
+			el.style.position = 'fixed';
+			el.style.left = `${position.left}px`;
+			el.style.top = `${position.top}px`;
+		}, position);
+		await indicator.hover();
+		await assertPreviewPosition(indicator);
+		await page.mouse.move(299, 159);
+	}
+	await indicator.hover();
+	await indicator.click();
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['1'], _hostids: ['1']});
+});
+
+test('virtualized preview is dismissed on scroll and widget re-render', async () => {
+	await page.locator('.widget-body').evaluate((el) => { el.style.width = '220px'; });
+	const manyHosts = Array.from({length: 300}, (_, i) => ({
+		id: String(i + 1), name: `host-${i + 1}`, severity: null, tags: []
+	}));
+	await render({tag_keys: '', open_problems: false}, manyHosts);
+	const list = page.locator('.sg-host-list-virtual');
+	await list.locator('.sg-indicator').first().hover();
+	assert.equal(await page.locator('.sg-indicator-preview-label').innerText(), 'host-1');
+	await list.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+	await page.waitForFunction(() => document.querySelector('.sg-indicator-preview') === null);
+	await list.locator('.sg-indicator').last().focus();
+	assert.equal(await page.locator('.sg-indicator-preview').count(), 1);
+	await page.evaluate(() => widget.onResize());
+	assert.equal(await page.locator('.sg-indicator-preview').count(), 0);
+});
+
+test('indicator sizes reflow without overlap in normal and virtualized lists', async () => {
+	await page.locator('.widget-body').evaluate((el) => { el.style.width = '220px'; });
+	const makeHosts = (count) => Array.from({length: count}, (_, index) => {
+		const id = String(index + 1).padStart(3, '0');
+		return {id, name: `host-${id}`, severity: null, tags: []};
+	});
+
+
+	const columns = [];
+	for (const size of [6, 32, 128]) {
+		await render({tag_keys: '', size, open_problems: false}, makeHosts(30));
+		const layout = await page.locator('.sg-host-list').evaluate((list) => {
+			const bounds = [...list.querySelectorAll('.sg-indicator')].map((el) => {
+				const r = el.getBoundingClientRect();
+				return {x: r.x, y: r.y, right: r.right, bottom: r.bottom, width: r.width, height: r.height};
+			});
+			return {
+				columns: getComputedStyle(list).gridTemplateColumns.split(' ').length,
+				bounds
+			};
+		});
+		columns.push(layout.columns);
+		assert.ok(layout.bounds.every((box) => box.width === size && box.height === size));
+		for (let i = 1; i < layout.bounds.length; i++) {
+			const previous = layout.bounds[i - 1];
+			const current = layout.bounds[i];
+			assert.ok(current.y > previous.y || current.x >= previous.right);
+			if (current.y > previous.y) {
+				assert.ok(current.y >= previous.bottom);
+			}
+		}
+	}
+	assert.ok(columns[0] > columns[1] && columns[1] > columns[2]);
+
+	for (const size of [6, 32, 128]) {
+		await render({tag_keys: '', size, open_problems: false}, makeHosts(120));
+		const list = page.locator('.sg-host-list-virtual');
+		await list.locator('.sg-indicator').first().waitFor();
+		const metrics = await list.evaluate((el) => ({
+			columns: getComputedStyle(el).gridTemplateColumns.split(' ').length,
+			width: el.clientWidth,
+			size: el.querySelector('.sg-indicator').getBoundingClientRect().width
+		}));
+		assert.equal(metrics.size, size);
+		assert.equal(metrics.columns, Math.max(1, Math.floor((metrics.width + 4) / (size + 4))));
+		await list.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+		await page.waitForFunction(() =>
+			[...document.querySelectorAll('.sg-host-list-virtual .sg-indicator')]
+				.some((el) => el.dataset.hostid === '120')
+		);
+	}
+});
+
+test('trigger grid links cards and indicators to triggers and publishes associated hosts', async () => {
+	await page.addScriptTag({path: path.join(triggerModulePath, 'assets/js/status-grid-model.js')});
+	await page.addScriptTag({path: path.join(triggerModulePath, 'assets/js/class.widget.js')});
+	await page.addScriptTag({path: path.join(triggerModulePath, 'assets/js/class.trigger.js')});
+	const triggers = [
+		{id: '101', name: 'one: CPU', hover_text: 'resolved hover', hostids: ['11', '12'],
+			severity: 4, problem: 'CPU high', tags: [{tag: 'scope', value: 'prod'}, {tag: 'scope', value: 'prod'}]},
+		{id: '102', name: 'two: Disk', hostids: ['13'], severity: null, tags: [{tag: 'scope', value: 'prod'}]}
+	];
+	await page.evaluate(({settings, triggers}) => {
+		window.referred = true;
+		window.widget = new CWidgetZabbixTriggerStatusGrid();
+		widget.onInitialize();
+		widget._body = document.querySelector('.widget-body');
+		widget._lastResponse = {hosts: triggers, settings};
+		widget._render(widget._lastResponse);
+	}, {settings: {...settings, tag_keys: 'scope', duplicate_hosts: true, show_counts: true,
+		problem_tags: [{tag: 'scope', operator: 1, value: 'availability'}]}, triggers});
+
+	assert.equal(await page.locator('.sg-indicator').count(), 2);
+	assert.equal(await page.locator('.sg-count').first().innerText(), '2 triggers');
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['11'], _hostids: ['11', '12']});
+	const indicator = page.locator('.sg-indicator[data-triggerid="101"]');
+	const url = new URL(await indicator.getAttribute('href'));
+	assert.deepEqual(url.searchParams.getAll('triggerids[]'), ['101']);
+	assert.deepEqual(url.searchParams.getAll('hostids[]'), []);
+	assert.equal(url.searchParams.get('tags[0][value]'), 'availability');
+	const cardUrl = new URL(await page.locator('.sg-group-link').first().getAttribute('href'));
+	assert.deepEqual(cardUrl.searchParams.getAll('triggerids[]').sort(), ['101', '102']);
+	await indicator.hover();
+	assert.equal(await page.locator('.sg-indicator-preview-label').innerText(), 'resolved hover');
+	await assertPreviewPosition(indicator);
+	await page.evaluate(() => {
+		widget._lastResponse.settings.open_problems = false;
+		widget._render(widget._lastResponse);
+	});
+	await page.locator('.sg-indicator[data-triggerid="102"]').click();
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['13'], _hostids: ['13']});
+});
+
+test('trigger renderer loads independently of the Host module', async () => {
+	await page.goto('http://widget.test/dashboard');
+	await page.addScriptTag({content: `
+		window.CWidget = class {};
+		window.t = (value) => value;
+	`});
+	for (const file of ['status-grid-model.js', 'class.widget.js', 'class.trigger.js']) {
+		await page.addScriptTag({path: path.join(triggerModulePath, 'assets/js', file)});
+	}
+	assert.equal(await page.evaluate(() => new CWidgetZabbixTriggerStatusGrid()._labels().root), 'Triggers');
+});
+
+test('item problem mode shows unknowns, links related triggers and publishes item and host', async () => {
+	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.v3.js')});
+	const items = [
+		{id: '101', name: 'one: CPU', hostids: ['11'], triggerids: ['201', '202'], status: 'problem',
+			severity: 4, rank: 6, problem: 'CPU high', details: 'Value: 90 (1m ago)', tags: [{tag: 'scope', value: 'prod'}]},
+		{id: '102', name: 'two: Disk', hostids: ['12'], triggerids: [], status: 'unknown',
+			severity: null, rank: 1, details: 'No recent value', tags: [{tag: 'scope', value: 'prod'}]}
+	];
+	await page.evaluate(({settings, items}) => {
+		window.widget = new CWidgetZabbixItemStatusGrid();
+		widget.onInitialize();
+		widget._body = document.querySelector('.widget-body');
+		widget._lastResponse = {hosts: items, settings};
+		widget._render(widget._lastResponse);
+	}, {settings: {...settings, mode: 0, click_action: 0, tag_keys: 'scope', show_counts: true,
+		problem_tags: [{tag: 'scope', operator: 1, value: 'availability'}]}, items});
+	const problem = page.locator('.sg-indicator[data-itemid="101"]');
+	const unknown = page.locator('.sg-indicator[data-itemid="102"]');
+	assert.equal(await unknown.evaluate((el) => el.tagName), 'BUTTON');
+	assert.ok(await unknown.evaluate((el) => el.classList.contains('sg-severity-unknown')));
+	assert.match(await unknown.getAttribute('aria-label'), /Unknown - No recent value/);
+	assert.equal(await page.locator('.sg-legend-item').count(), 8);
+	assert.equal(await page.locator('.sg-count').first().innerText(), '2 items');
+	const url = new URL(await problem.getAttribute('href'));
+	assert.deepEqual(url.searchParams.getAll('triggerids[]'), ['201', '202']);
+	assert.equal(url.searchParams.get('tags[0][value]'), 'availability');
+	const cardUrl = new URL(await page.locator('.sg-group-link').first().getAttribute('href'));
+	assert.deepEqual(cardUrl.searchParams.getAll('triggerids[]'), ['201', '202']);
+	await unknown.click();
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)),
+		{_hostid: ['12'], _hostids: ['12'], _itemid: ['102'], _itemids: ['102']});
+	await page.evaluate(() => widget.onResize());
+	assert.equal(await page.locator('.sg-indicator[data-itemid="102"]').getAttribute('aria-pressed'), 'true');
+});
+
+test('item threshold mode colors values, marks unknown and links to item history', async () => {
+	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.v3.js')});
+	const items = [
+		{id: '101', name: 'one: CPU', hostids: ['11'], triggerids: [], is_numeric: true, status: 'threshold',
+			severity: null, rank: 3, color: '#AABBCC', threshold_label: '80', details: 'Value: 90 (1m ago)',
+			tags: [{tag: 'scope', value: 'prod'}]},
+		{id: '102', name: 'two: Disk', hostids: ['12'], triggerids: [], is_numeric: false, status: 'unknown',
+			severity: null, rank: 1, details: 'Non-numeric item', tags: [{tag: 'scope', value: 'prod'}]}
+	];
+	await page.evaluate(({settings, items}) => {
+		window.widget = new CWidgetZabbixItemStatusGrid();
+		widget.onInitialize();
+		widget._body = document.querySelector('.widget-body');
+		widget._lastResponse = {hosts: items, settings};
+		widget._render(widget._lastResponse);
+	}, {settings: {...settings, mode: 1, click_action: 1, tag_keys: 'scope', can_open_history: true,
+		thresholds: [{threshold: '80', color: 'AABBCC'}]}, items});
+	const item = page.locator('.sg-indicator[data-itemid="101"]');
+	assert.equal(await item.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(170, 187, 204)');
+	assert.equal(await page.locator('.sg-group[data-level="0"] .sg-group-severity').first()
+		.evaluate((el) => getComputedStyle(el).backgroundColor), 'rgb(170, 187, 204)');
+	const url = new URL(await item.getAttribute('href'));
+	assert.equal(url.pathname, '/history.php');
+	assert.equal(url.searchParams.get('action'), 'showgraph');
+	assert.deepEqual(url.searchParams.getAll('itemids[]'), ['101']);
+	assert.equal(new URL(await page.locator('.sg-indicator[data-itemid="102"]').getAttribute('href'))
+		.searchParams.get('action'), 'showvalues');
+	const groupUrl = new URL(await page.locator('.sg-group-link').first().getAttribute('href'));
+	assert.equal(groupUrl.searchParams.get('action'), 'showvalues');
+	assert.deepEqual(groupUrl.searchParams.getAll('itemids[]').sort(), ['101', '102']);
+	await page.evaluate(() => {
+		widget._lastResponse.hosts[1].is_numeric = true;
+		widget._render(widget._lastResponse);
+	});
+	assert.equal(new URL(await page.locator('.sg-group-link').first().getAttribute('href'))
+		.searchParams.get('action'), 'showgraph');
+	assert.match(await page.locator('.sg-legend').innerText(), /At or above 80/);
+	await item.hover();
+	assert.match(await page.locator('.sg-indicator-preview-status').innerText(), /Value: 90/);
+	await assertPreviewPosition(item);
+	await page.evaluate(() => {
+		widget._lastResponse.settings.can_open_history = false;
+		widget._render(widget._lastResponse);
+	});
+	assert.equal(await page.locator('a.sg-indicator').count(), 0);
+});
+
+test('item click actions work independently of color mode', async () => {
+	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.v3.js')});
+	const items = [{id: '101', name: 'one: CPU', hostids: ['11'], triggerids: ['201'],
+		status: 'threshold', rank: 2, color: '#AABBCC', threshold_label: '80',
+		details: 'Value: 90', tags: [{tag: 'scope', value: 'prod'}]}];
+	await page.evaluate(({settings, items}) => {
+		window.widget = new CWidgetZabbixItemStatusGrid();
+		widget.onInitialize();
+		widget._body = document.querySelector('.widget-body');
+		widget._lastResponse = {hosts: items, settings};
+		widget._render(widget._lastResponse);
+	}, {settings: {...settings, mode: 1, click_action: 0, tag_keys: 'scope',
+		can_open_history: true, thresholds: [{threshold: '80', color: 'AABBCC'}]}, items});
+	const indicator = page.locator('.sg-indicator');
+	assert.deepEqual(new URL(await indicator.getAttribute('href')).searchParams.getAll('triggerids[]'), ['201']);
+	await page.evaluate(() => {
+		widget._lastResponse.settings.mode = 0;
+		widget._lastResponse.settings.click_action = 1;
+		widget._render(widget._lastResponse);
+	});
+	assert.equal(new URL(await indicator.getAttribute('href')).pathname, '/history.php');
+	await page.evaluate(() => {
+		widget._lastResponse.settings.click_action = 2;
+		widget._render(widget._lastResponse);
+	});
+	assert.equal(await indicator.evaluate((element) => element.tagName), 'BUTTON');
+	assert.equal(await page.locator('.sg-group-link').count(), 0);
+	await indicator.click();
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)),
+		{_hostid: ['11'], _hostids: ['11'], _itemid: ['101'], _itemids: ['101']});
+});
+
+test('item renderer loads independently of the Host module', async () => {
+	await page.goto('http://widget.test/dashboard');
+	await page.addScriptTag({content: `
+		window.CWidget = class {};
+		window.t = (value) => value;
+	`});
+	for (const file of ['status-grid-model.js', 'class.widget.js', 'class.item.v3.js']) {
+		await page.addScriptTag({path: path.join(itemModulePath, 'assets/js', file)});
+	}
+	assert.equal(await page.evaluate(() => new CWidgetZabbixItemStatusGrid()._labels().root), 'Items');
+});

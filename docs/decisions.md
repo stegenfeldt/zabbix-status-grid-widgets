@@ -9,3 +9,11 @@
 (Add entries using: date, summary, actor.)
 - 2026-05-22: Pruned repo-local skills; kept caveman, handoff, grill-me, grill-with-docs. Backup: .copilot/skills-backup/20260522T122218Z
 - 2026-05-22T12:33:47Z: Pruned .copilot/skills-backup. Removed skills: diagnose improve-codebase-architecture prototype setup-matt-pocock-skills tdd to-issues to-prd triage write-a-skill zoom-out 
+- 2026-12-07: Implemented the status grid as a native Zabbix 7.4 dashboard widget; see ADR 0004. — copilot
+- 2026-12-07: Retired the standalone mock and obsolete appliance compose setup.
+  Keep Host, Trigger and Item status grids in this repository as separate
+  widget modules; Zabbix registers one widget type per module manifest.
+  Trigger and Item widgets remain to be designed and implemented. — copilot
+- 2026-12-07: Restored edited ADRs to their original text and recorded current
+  decisions in ADRs 0005–0008. Maintain the ADR index without editing
+  committed records. — copilot

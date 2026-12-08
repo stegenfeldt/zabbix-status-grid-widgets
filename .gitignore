@@ -3,15 +3,21 @@ node_modules/
 npm-debug.log*
 yarn-error.log*
 
-# Copilot cache
-.copilot/cache/
+# Local agent configuration and skills
+.copilot/
+.agents/skills/
+skills-lock.json
 
 # OS
 .DS_Store
 
 # Environment
 .env
-.env.local
+.env.*
+!.env.example
+*.key
+*.p12
+*.pfx
 
 # IDE
 .vscode/
@@ -31,8 +37,15 @@ docker-compose.override.yml
 
 # Playwright
 playwright-report/
+test-results/
+
+# Jekyll
+_site/
+.jekyll-cache/
+.sass-cache/
 
 # Others
 coverage/
 .tmp/
 .cache/
+dist/

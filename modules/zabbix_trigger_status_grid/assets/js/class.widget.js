@@ -1,0 +1,1 @@
+../../../zabbix_host_status_grid/assets/js/class.widget.js
