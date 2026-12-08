@@ -36,9 +36,9 @@ The default limit is Zabbix's **Limit for search and filter results**.
 ## Use the grid
 
 Group markers show the highest matching severity in each group. Hover or focus
-an indicator to see its host and top problem. **Hover text** defaults to
-`{HOST.NAME}` and supports host, interface and inventory macros, user macros
-and macro functions, but not item macros.
+an indicator to see its host and top problem in an offset preview. **Hover
+text** defaults to `{HOST.NAME}` and supports host, interface and inventory
+macros, user macros and macro functions, but not item macros.
 
 Click an indicator to select its host and open filtered Problems; click a group
 card to open Problems for the hosts in that card. Disable **Open Problems when

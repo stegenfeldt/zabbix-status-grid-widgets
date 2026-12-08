@@ -87,7 +87,7 @@ so existing dashboard configurations remain compatible.
   into each matching branch.
 - The most severe matching active problem determines each host's color and each
   grouping header's severity marker. Hosts with no active problems use the OK
-  color. Hovering or focusing an indicator shows an enlarged status preview,
+  color. Hovering or focusing an indicator shows an offset status preview with
   the host name and top problem.
 - **Show legend** controls the severity legend (shown by default).
   **Advanced configuration → OK color** defaults to `#9CCC65` and can be changed.

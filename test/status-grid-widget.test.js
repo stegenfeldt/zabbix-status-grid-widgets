@@ -83,6 +83,16 @@ async function render(overrides = {}, selectedHosts = hosts) {
 	}, {settings: {...settings, ...overrides}, hosts: selectedHosts});
 }
 
+async function assertPreviewPosition(indicator) {
+	const preview = await page.locator('.sg-indicator-preview').boundingBox();
+	const target = await indicator.boundingBox();
+	const viewport = page.viewportSize();
+	assert.ok(preview.x >= 0 && preview.y >= 0);
+	assert.ok(preview.x + preview.width <= viewport.width && preview.y + preview.height <= viewport.height);
+	assert.ok(preview.x + preview.width <= target.x || preview.x >= target.x + target.width
+		|| preview.y + preview.height <= target.y || preview.y >= target.y + target.height);
+}
+
 test('caps columns at the number of groups and responds to widget width', async () => {
 	await render();
 	const root = page.locator('.sg-root-group');
@@ -290,7 +300,7 @@ test('selection marks duplicate indicators and survives re-rendering', async () 
 	assert.equal(await page.locator('.sg-indicator.sg-selected').count(), 2);
 });
 
-test('hover and keyboard focus show a magnified, safe host preview', async () => {
+test('hover and keyboard focus show a safe, offset host preview', async () => {
 	await render({open_problems: false}, [
 		{...hosts[0], hover_text: 'Custom <host>\nline two'}, hosts[1]
 	]);
@@ -302,9 +312,7 @@ test('hover and keyboard focus show a magnified, safe host preview', async () =>
 	assert.equal(await preview.locator('.sg-indicator-preview-status').innerText(), 'Warning - Disk');
 	assert.match(await indicator.getAttribute('aria-label'), /Custom <host>[\s\S]*one: Warning - Disk/);
 	assert.equal(await preview.locator('.sg-indicator-preview-swatch').evaluate((el) => el.offsetWidth), 48);
-	const bounds = await preview.boundingBox();
-	assert.ok(bounds.x >= 0 && bounds.y >= 0);
-	assert.ok(bounds.x + bounds.width <= 1600 && bounds.y + bounds.height <= 900);
+	await assertPreviewPosition(indicator);
 	await page.mouse.move(0, 0);
 	assert.equal(await preview.count(), 0);
 
@@ -316,6 +324,33 @@ test('hover and keyboard focus show a magnified, safe host preview', async () =>
 	assert.equal(await preview.count(), 1);
 	await page.evaluate(() => widget.onDeactivate());
 	assert.equal(await preview.count(), 0);
+});
+
+test('preview stays off indicators at viewport edges and in constrained space', async () => {
+	await page.setViewportSize({width: 300, height: 160});
+	await render({tag_keys: '', open_problems: false, size: 128}, [
+		{...hosts[0], hover_text: 'A long preview label '.repeat(30)}
+	]);
+	const indicator = page.locator('.sg-indicator');
+	for (const position of [
+		{left: 4, top: 4},
+		{left: 168, top: 4},
+		{left: 4, top: 28},
+		{left: 168, top: 28},
+		{left: 86, top: 16}
+	]) {
+		await indicator.evaluate((el, position) => {
+			el.style.position = 'fixed';
+			el.style.left = `${position.left}px`;
+			el.style.top = `${position.top}px`;
+		}, position);
+		await indicator.hover();
+		await assertPreviewPosition(indicator);
+		await page.mouse.move(299, 159);
+	}
+	await indicator.hover();
+	await indicator.click();
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['1'], _hostids: ['1']});
 });
 
 test('virtualized preview is dismissed on scroll and widget re-render', async () => {
@@ -419,6 +454,7 @@ test('trigger grid links cards and indicators to triggers and publishes associat
 	assert.deepEqual(cardUrl.searchParams.getAll('triggerids[]').sort(), ['101', '102']);
 	await indicator.hover();
 	assert.equal(await page.locator('.sg-indicator-preview-label').innerText(), 'resolved hover');
+	await assertPreviewPosition(indicator);
 	await page.evaluate(() => {
 		widget._lastResponse.settings.open_problems = false;
 		widget._render(widget._lastResponse);
@@ -513,6 +549,7 @@ test('item threshold mode colors values, marks unknown and links to item history
 	assert.match(await page.locator('.sg-legend').innerText(), /At or above 80/);
 	await item.hover();
 	assert.match(await page.locator('.sg-indicator-preview-status').innerText(), /Value: 90/);
+	await assertPreviewPosition(item);
 	await page.evaluate(() => {
 		widget._lastResponse.settings.can_open_history = false;
 		widget._render(widget._lastResponse);

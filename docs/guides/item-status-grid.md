@@ -55,7 +55,7 @@ state. Unsupported items, missing recent values and non-numeric values are
 Unknown indicators use a hatched marker. Group markers show the highest-ranked
 displayed item: problems or thresholds take precedence over unknown, which
 takes precedence over OK or the base color. Hover or focus an indicator for
-its configured item-based macro text, last value and age.
+an offset preview with its configured item-based macro text, last value and age.
 
 ## Click and connect widgets
 

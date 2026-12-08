@@ -405,10 +405,32 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 		const bounds = indicator.getBoundingClientRect();
 		const width = preview.offsetWidth;
 		const height = preview.offsetHeight;
-		preview.style.left = `${Math.max(4, Math.min(window.innerWidth - width - 4,
-			bounds.left + bounds.width / 2 - width / 2))}px`;
-		preview.style.top = `${Math.max(4, Math.min(window.innerHeight - height - 4,
-			bounds.top + bounds.height / 2 - height / 2))}px`;
+		const margin = 4;
+		const gap = 8;
+		const right = window.innerWidth - margin;
+		const bottom = window.innerHeight - margin;
+		const regions = [
+			{left: margin, top: Math.max(margin, bounds.bottom + gap), right, bottom},
+			{left: margin, top: margin, right, bottom: Math.min(bottom, bounds.top - gap)},
+			{left: Math.max(margin, bounds.right + gap), top: margin, right, bottom},
+			{left: margin, top: margin, right: Math.min(right, bounds.left - gap), bottom}
+		].map((region) => ({
+			...region,
+			width: Math.max(0, region.right - region.left),
+			height: Math.max(0, region.bottom - region.top)
+		}));
+		const region = regions.find((space) => space.width >= width && space.height >= height)
+			?? regions.reduce((best, space) =>
+				Math.min(space.width, width) * Math.min(space.height, height)
+					> Math.min(best.width, width) * Math.min(best.height, height) ? space : best
+			);
+		preview.style.maxWidth = `${Math.min(360, region.width)}px`;
+		preview.style.maxHeight = `${Math.min(240, region.height)}px`;
+		const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+		preview.style.left = `${clamp(bounds.left + bounds.width / 2 - preview.offsetWidth / 2,
+			region.left, region.right - preview.offsetWidth)}px`;
+		preview.style.top = `${clamp(bounds.top + bounds.height / 2 - preview.offsetHeight / 2,
+			region.top, region.bottom - preview.offsetHeight)}px`;
 
 		const dismiss = () => this._hideIndicatorPreview();
 		const dismissOnEscape = (event) => {

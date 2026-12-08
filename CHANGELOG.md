@@ -12,6 +12,7 @@ Notable changes are recorded here. The format follows
 
 ### Changed
 
+- Position indicator previews beside the indicator in all three grids.
 - Identify `stegenfeldt` as the author in widget manifests.
 - Let Item grid clicks open Problems, open History, or select without navigation,
   independently of the coloring mode.

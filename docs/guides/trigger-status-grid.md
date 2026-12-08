@@ -43,7 +43,8 @@ or raise the limit if the widget warns that results were truncated.
 ## Use the grid
 
 Each indicator and group marker shows the highest matching active-problem
-severity, or OK when none matches. Hover or focus an indicator for its preview.
+severity, or OK when none matches. Hover or focus an indicator for its offset
+preview.
 **Hover text** defaults to `{HOST.NAME}: {TRIGGER.NAME}` and supports host,
 item and user macros and macro functions supported in trigger descriptions.
 Macro functions around `{TRIGGER.NAME}` are not supported.
