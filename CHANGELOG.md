@@ -11,6 +11,7 @@ Notable changes are recorded here. The format follows
 - User guides and screenshots for Host, Trigger and Item status grids.
 - GitHub Pages documentation using Just the Docs with automatic light/dark colors.
 - Contributor guidance for the Git workflow and commit message format.
+- Make targets for building, testing, dependency setup and release SBOMs.
 
 ### Changed
 

@@ -35,6 +35,7 @@ for (const file of tracked) {
 const dist = path.join(root, 'dist');
 const archive = path.join(dist, `zabbix-status-grid-${version}.zip`);
 fs.mkdirSync(dist, {recursive: true});
+fs.rmSync(path.join(dist, `zabbix-status-grid-${version}.spdx.json`), {force: true});
 fs.rmSync(archive, {force: true});
 execFileSync('zip', ['-q', archive, 'LICENSE', 'CHANGELOG.md'], {cwd: root, stdio: 'inherit'});
 execFileSync('zip', ['-q', archive, ...tracked], {cwd: modulesPath, stdio: 'inherit'});

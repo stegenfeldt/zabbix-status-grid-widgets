@@ -8,7 +8,11 @@ test('package contains the license and implemented modules, not placeholders', (
 	const root = path.resolve(__dirname, '..');
 	const {version} = require('../package.json');
 	const archive = path.join(root, 'dist', `zabbix-status-grid-${version}.zip`);
+	const sbom = path.join(root, 'dist', `zabbix-status-grid-${version}.spdx.json`);
+	fs.mkdirSync(path.dirname(sbom), {recursive: true});
+	fs.writeFileSync(sbom, 'stale');
 	execFileSync('node', [path.join(root, 'scripts/package.js')]);
+	assert.equal(fs.existsSync(sbom), false);
 	const entries = execFileSync('unzip', ['-Z', '-1', archive], {encoding: 'utf8'}).trim().split('\n');
 
 	assert.ok(entries.includes('LICENSE'));

@@ -21,14 +21,16 @@ for the widget module structure.
 
 ## Build and test
 
-Install Git, Node.js, npm, `zip` and `unzip`, then run:
+Install Git, Make, Node.js, npm, `zip` and `unzip`, then run:
 
 ```sh
-npm ci
-npm test
-npm run package
+make deps
+make test
+make build
 ```
 
+`make reset-deps` reinstalls locked npm dependencies with `npm ci`, replacing
+the local `node_modules/` directory. It does not reset Playwright browsers.
 The browser tests require Playwright's Chromium (`npx playwright install chromium`).
 
 To run the optional live Trigger grid tests, set `ZABBIX_GRID_TEST_URL`
@@ -50,6 +52,14 @@ The package command creates
 all three module directories at its root.
 The package includes tracked module files from the working tree; stage new
 module files before building. It does not include untracked or ignored files.
+
+To generate an SPDX JSON SBOM for the actual package, install
+[Syft](https://github.com/anchore/syft), then run `make sbom`. This rebuilds
+the package and writes `dist/zabbix-status-grid-1.0.0-rc.3.spdx.json` beside
+it. Attach both files to the release. The SBOM lists packaged files and
+discovered components, not development dependencies or the customer's Zabbix
+installation. Review it for components automatic detection may have missed.
+Rebuilding the package removes its old SBOM; run `make sbom` to regenerate it.
 
 ## Install
 

@@ -1,0 +1,6 @@
+check-for-app-update: false
+file:
+  metadata:
+    selection: all
+    digests:
+      - sha256
