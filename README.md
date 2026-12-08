@@ -2,10 +2,11 @@
 
 A suite of Zabbix 7.4 dashboard widgets:
 
-- **Host status grid** displays monitored hosts as severity-colored indicators.
-- [Trigger status grid](modules/zabbix_trigger_status_grid/README.md) displays
+- [Host status grid](docs/guides/host-status-grid.md) displays monitored hosts
+  as severity-colored indicators.
+- [Trigger status grid](docs/guides/trigger-status-grid.md) displays
   monitored triggers as severity-colored indicators.
-- [Item status grid](modules/zabbix_item_status_grid/README.md) displays
+- [Item status grid](docs/guides/item-status-grid.md) displays
   monitored items by related problems or value thresholds.
 
 Host status grid groups hosts by ordered tag layers. It uses the Zabbix

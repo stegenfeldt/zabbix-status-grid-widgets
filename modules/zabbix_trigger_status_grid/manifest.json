@@ -5,7 +5,7 @@
   "name": "Trigger status grid",
   "namespace": "ZabbixTriggerStatusGrid",
   "version": "1.0.0-rc.3",
-  "author": "Zabbix Status Grid contributors",
+  "author": "stegenfeldt",
   "description": "Hierarchical trigger health grid grouped by trigger tags.",
   "widget": {
     "name": "Trigger status grid",

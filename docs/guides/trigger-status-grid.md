@@ -1,0 +1,71 @@
+# Trigger status grid
+
+Trigger status grid shows monitored triggers as severity-colored indicators.
+Its grouping can combine trigger tags with tags from associated hosts, linked
+templates and trigger items.
+
+![Trigger status grid grouped by data center and role](images/trigger-grid.png)
+
+## Set up
+
+1. [Install and enable](../../README.md#install) Trigger status grid.
+2. Edit a dashboard, add a widget, and select **Trigger status grid**.
+3. Optionally filter by **Host groups**, **Host tags**, **Trigger name
+   pattern** and **Trigger tags**.
+4. Enter comma-separated **Trigger tag keys (in layer order)**, such as
+   `sim-dc,role`, to create nested groups.
+5. Configure the remaining options, add the widget, and save the dashboard.
+
+## Filter and group
+
+Host-tag filtering includes tags inherited from linked templates. A multi-host
+trigger matches when any associated host matches the host-group and host-tag
+filters. **Trigger tags** filter trigger tags only. Tag conditions use the
+selected And/Or or Or evaluation.
+
+The name pattern matches the entire stored trigger name, case-insensitively.
+For example, `*memory*` matches names containing `memory`; `memory` matches
+only that entire name. `*` matches any number of characters. Macros in trigger
+names are not expanded for this filter.
+
+**Problem tags** filter active problems used for status, not the source
+triggers. A trigger without matching problems appears as OK. Grouping includes
+host, linked-template and item tags by default; disable **Include host,
+template and item tags in grouping** to use trigger tags alone.
+
+Triggers missing a grouping tag are hidden unless **Show triggers with
+missing tags** is enabled. Multiple values use the first sorted value unless
+**Show triggers in every matching tag value** is enabled. Grouping does not
+filter the source: **Maximum indicators** applies before grouping and defaults
+to Zabbix's **Limit for search and filter results**. Narrow the source filters
+or raise the limit if the widget warns that results were truncated.
+
+## Use the grid
+
+Each indicator and group marker shows the highest matching active-problem
+severity, or OK when none matches. Hover or focus an indicator for its preview.
+**Hover text** defaults to `{HOST.NAME}: {TRIGGER.NAME}` and supports host,
+item and user macros and macro functions supported in trigger descriptions.
+Macro functions around `{TRIGGER.NAME}` are not supported.
+
+Click an indicator or card to open Problems filtered to the displayed triggers
+and configured problem tags. Disable **Open Problems when clicked** to select
+without navigating. Problems links require access to that page; large cards can
+exceed the server's URL-length limit.
+
+Selection publishes the first associated host and all associated hosts to
+compatible dashboard widgets. Configure the receiving widget to use this grid
+as its host source. Zabbix does not provide a trigger dashboard output type.
+When another widget refers to the grid, the first visible trigger is initially
+selected.
+
+## Appearance and troubleshooting
+
+Show counts, tag names and the legend as needed. Under **Advanced
+configuration**, adjust pattern overlays, shape, indicator size (4–128 pixels,
+default 24), OK color (default `#9CCC65`) and maximum columns (1–8, default
+4). Columns adapt to available width.
+
+If triggers are missing, check viewer permissions, source filters, grouping
+tags and the indicator limit. If a trigger appears OK unexpectedly, check
+the problem-tag filter.

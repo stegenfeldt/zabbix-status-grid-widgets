@@ -1,0 +1,65 @@
+# Host status grid
+
+Host status grid shows monitored hosts as indicators grouped by host tags.
+Each indicator uses the severity of the host's most severe matching active
+problem, or the OK color when there are no matching problems.
+
+![Host status grid grouped by data center and role](images/host-grid.png)
+
+## Set up
+
+1. [Install and enable](../../README.md#install) Host status grid.
+2. Edit a dashboard, add a widget, and select **Host status grid**.
+3. Optionally select **Host groups** to limit the monitored hosts.
+4. Enter comma-separated **Tag keys (in layer order)**, such as
+   `sim-dc,role`. Each key adds a nested grouping layer. Replace the default
+   `sim-dc,sim-rack,role` with tags used by your hosts.
+5. Configure the remaining options, add the widget, and save the dashboard.
+
+## Filter and group
+
+**Problem tags** filter active problems, not the host list. A host without
+matching problems appears as OK even if it has other active problems. Use
+And/Or or Or to combine tag conditions.
+
+Hosts missing a grouping tag are hidden by default. Enable **Show hosts with
+missing tags** to include them under **(Unspecified)**. Hosts with multiple
+values for a key use the first sorted value by default; enable **Show hosts
+in every matching tag value** to show them in each matching branch. Optional
+counts and tag names make group headings easier to interpret.
+
+**Maximum indicators**, under **Advanced configuration**, limits the source
+hosts before grouping. Grouping by tag is not a source filter: choose host
+groups or raise the limit if the widget warns that results were truncated.
+The default limit is Zabbix's **Limit for search and filter results**.
+
+## Use the grid
+
+Group markers show the highest matching severity in each group. Hover or focus
+an indicator to see its host and top problem. **Hover text** defaults to
+`{HOST.NAME}` and supports host, interface and inventory macros, user macros
+and macro functions, but not item macros.
+
+Click an indicator to select its host and open filtered Problems; click a group
+card to open Problems for the hosts in that card. Disable **Open Problems when
+clicked** to select without navigating. Problems links require access to that
+page; very large cards can exceed the server's URL-length limit.
+
+The selected host is available as a dashboard data source for compatible
+widgets. Configure the receiving widget to use this grid as its host source.
+The first visible host is selected initially when another widget refers to the
+grid. Widgets created before host selection was added must be removed and added
+again to receive a dashboard reference.
+
+## Appearance and troubleshooting
+
+Use **Show legend**, **Show host counts** and **Show tag names in group
+headings** as needed. Advanced options control pattern overlays, square or
+circle shape, indicator size (4–128 pixels, default 24), OK color (default
+`#9CCC65`) and maximum columns (1–8, default 4). Columns adapt to available
+width.
+
+If hosts are missing, check viewer permissions, host groups, grouping tags and
+the source limit. If a host appears OK unexpectedly, check the problem-tag
+filter. The widget refreshes at the dashboard's configured interval, normally
+60 seconds by default.

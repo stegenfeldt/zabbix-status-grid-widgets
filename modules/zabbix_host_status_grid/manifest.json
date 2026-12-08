@@ -5,7 +5,7 @@
   "name": "Host status grid",
   "namespace": "ZabbixStatusGrid",
   "version": "1.0.0-rc.3",
-  "author": "Zabbix Status Grid contributors",
+  "author": "stegenfeldt",
   "description": "Hierarchical host health grid grouped by host tags.",
   "widget": {
     "name": "Host status grid",
