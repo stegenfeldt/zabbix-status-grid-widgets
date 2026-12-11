@@ -130,6 +130,32 @@ test('legend is shown by default and can be hidden without hiding the summary', 
 	assert.equal(await page.locator('.sg-legend-item').count(), 7);
 });
 
+test('uses configured Zabbix severity names in the legend and status labels', async () => {
+	const severityNames = [
+		'Custom not classified',
+		'Custom information',
+		'Custom warning',
+		'Custom average',
+		'Custom high',
+		'Custom disaster'
+	];
+	await render({severity_names: severityNames});
+
+	assert.deepEqual(await page.locator('.sg-legend-item').allInnerTexts(), [
+		'Custom disaster',
+		'Custom high',
+		'Custom average',
+		'Custom warning',
+		'Custom information',
+		'Custom not classified',
+		'OK / No alerts'
+	]);
+	assert.equal(await page.locator('.sg-indicator[data-hostid="1"]').getAttribute('aria-label'),
+		'one: Custom warning - Disk');
+	assert.equal(await page.locator('.sg-group[data-level="0"] .sg-group-severity').first()
+		.getAttribute('aria-label'), 'Custom warning');
+});
+
 test('summary sits in the footer below host counts and remains reachable when content overflows', async () => {
 	await page.addStyleTag({content: 'footer { min-width: 1200px; padding: 55px 10px 10px; }'});
 	await page.locator('.widget-body').evaluate((el) => {

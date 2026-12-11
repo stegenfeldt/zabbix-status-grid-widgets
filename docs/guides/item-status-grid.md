@@ -47,6 +47,8 @@ monitored triggers referencing the item. **Related trigger tags** and
 **Problem tags** filter those problems, not the source items. A matching
 problem takes precedence over unavailable item data. Without a matching
 problem, an unsupported item or an item without a recent value is **Unknown**.
+In **Related problems** mode, severity labels use names configured in
+**Administration → General → Trigger displaying options**.
 
 **Items in maintenance** defaults to **Hide**; choose **Dim** or **Show** to
 keep items whose hosts are in maintenance. Dimmed indicators count in groups

@@ -8,6 +8,7 @@ use CControllerResponseData;
 use CMacrosResolverHelper;
 use CNumberParser;
 use CRoleHelper;
+use CSeverityHelper;
 use CSettingsHelper;
 use Manager;
 use Modules\ZabbixItemStatusGrid\Includes\WidgetForm;
@@ -36,6 +37,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'show_tag_names' => !empty($fields['show_tag_names']),
 			'problem_tags' => array_values($fields['problem_tags'] ?? []),
 			'problem_tags_evaltype' => (int) ($fields['problem_tags_evaltype'] ?? TAG_EVAL_TYPE_AND_OR),
+			'severity_names' => array_column(CSeverityHelper::getSeverities(), 'label'),
 			'problem_view_show' => TRIGGERS_OPTION_IN_PROBLEM,
 			'show_unspecified' => !empty($fields['show_unspecified']),
 			'duplicate_hosts' => !empty($fields['duplicate_hosts']),

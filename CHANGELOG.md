@@ -23,6 +23,11 @@ Planned for 1.0.1.
 - Multi-host triggers follow Zabbix's all-host maintenance rule; maintenance
   suppression takes precedence when a problem is also manually suppressed.
 
+### Fixed
+
+- Problem-based grid legends and status labels use configured Zabbix severity
+  names.
+
 ## 1.0.0 - 2026-12-08
 
 First stable release. Host, Trigger and Item status grids were tested with

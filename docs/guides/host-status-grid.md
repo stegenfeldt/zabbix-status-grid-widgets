@@ -51,6 +51,8 @@ Group markers show the highest matching severity in each group. Hover or focus
 an indicator to see its host and top problem in an offset preview. **Hover
 text** defaults to `{HOST.NAME}` and supports host, interface and inventory
 macros, user macros and macro functions, but not item macros.
+The severity legend and indicator labels use names configured in
+**Administration → General → Trigger displaying options**.
 
 Click an indicator to select its host and open filtered Problems; click a group
 card to open Problems for the hosts in that card. Disable **Open Problems when

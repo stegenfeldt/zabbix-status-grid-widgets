@@ -129,23 +129,16 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 		};
 	}
 
-	_renderLegend() {
+	_renderLegend(settings) {
 		const legend = document.createElement('div');
 		legend.className = 'sg-legend';
 
-		for (const [severity, label] of [
-			[5, t('Disaster')],
-			[4, t('High')],
-			[3, t('Average')],
-			[2, t('Warning')],
-			[1, t('Information')],
-			[0, t('Not classified')],
-			[null, t('OK / No alerts')]
-		]) {
+		for (const severity of [5, 4, 3, 2, 1, 0, null]) {
 			const item = document.createElement('span');
 			item.className = 'sg-legend-item';
 			const swatch = document.createElement('span');
 			swatch.className = `sg-swatch ${severity === null ? 'sg-severity-ok' : `sg-severity-${severity}`}`;
+			const label = severity === null ? t('OK / No alerts') : this._severityLabel(severity, settings);
 			item.append(swatch, document.createTextNode(label));
 			legend.appendChild(item);
 		}
@@ -235,7 +228,7 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 		return {
 			className: severity === null ? 'sg-severity-ok' : `sg-severity-${severity}`,
 			value: severity === null ? 'ok' : String(severity),
-			label: severity === null ? t('OK / No alerts') : this._severityLabel(severity),
+			label: severity === null ? t('OK / No alerts') : this._severityLabel(severity, settings),
 			pattern: settings.patterns && severity !== null
 		};
 	}
@@ -245,14 +238,14 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 		return {
 			className: severity === null ? 'sg-severity-ok' : `sg-severity-${severity}`,
 			value: severity === null ? 'ok' : String(severity),
-			label: severity === null ? t('OK / No alerts') : this._severityLabel(severity),
+			label: severity === null ? t('OK / No alerts') : this._severityLabel(severity, settings),
 			description: severity === null ? '' : ` - ${host.problem}`,
 			pattern: settings.patterns && severity !== null
 		};
 	}
 
-	_severityLabel(severity) {
-		return [
+	_severityLabel(severity, settings = {}) {
+		return settings.severity_names?.[severity] ?? [
 			t('Not classified'),
 			t('Information'),
 			t('Warning'),
