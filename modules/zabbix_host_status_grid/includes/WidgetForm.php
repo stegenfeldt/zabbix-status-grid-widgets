@@ -38,6 +38,11 @@ class WidgetForm extends CWidgetForm {
 			->addField(
 				new CWidgetFieldTags('problem_tags')
 			)
+			->addField((new CWidgetFieldRadioButtonList('maintenance', _('Hosts in maintenance'), [
+				0 => _('Hide'), 1 => _('Dim'), 2 => _('Show')
+			]))->setDefault(0))
+			->addField((new CWidgetFieldCheckBox('include_suppressed', _('Include manually suppressed problems')))
+				->setDefault(0))
 			->addField(
 				(new CWidgetFieldCheckBox('show_unspecified', _('Show hosts with missing tags')))
 					->setDefault(0)

@@ -44,8 +44,10 @@ multi-host trigger using existing `sim.clock` items.
 Run `node --test test/item-grid.integration.test.js` with the same variables
 to test Item grid against a monitored `sim-lab` host with inherited template
 tags. The test creates temporary trapper items, triggers, problems and a
-dashboard, then deletes the dashboard, triggers and items. Run these tests
-only on a development instance where those changes are acceptable.
+dashboard, then deletes the dashboard, triggers and items. The maintenance
+test also creates temporary hosts, a host group and a maintenance period, and
+manually suppresses a test problem. Run these tests only on a development
+instance where those changes are acceptable.
 
 The package command creates
 `dist/zabbix-status-grid-1.0.0.zip`. It contains the license, changelog and
@@ -76,6 +78,11 @@ For detailed package installation, see the
 The widgets were tested with Zabbix 7.4.16 and 8.0.0. Dashboard viewers need
 permission to view the displayed hosts, triggers and items, as well as any
 linked pages.
+
+Maintenance indicators are hidden by default; each widget can dim or show
+them instead. Manually suppressed problems are ignored by default. These
+defaults also apply to existing widgets; see the widget guides for precedence
+and group-status behavior.
 
 If upgrading from the former `zabbix_status_grid/` directory, disable the old
 module, replace that directory with `zabbix_host_status_grid/`, then scan and

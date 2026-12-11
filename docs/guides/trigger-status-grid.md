@@ -38,6 +38,15 @@ triggers. A trigger without matching problems appears as OK. Grouping includes
 host, linked-template and item tags by default; disable **Include host,
 template and item tags in grouping** to use trigger tags alone.
 
+**Triggers in maintenance** defaults to **Hide**; choose **Dim** or **Show**
+to keep their indicators. A multi-host trigger is treated as in maintenance
+when all hosts used in its expression are in maintenance, following Zabbix's
+problem-suppression host rule. Dimmed indicators count in groups but do not
+affect group severity. **Include manually suppressed problems** is off by
+default. Maintenance-suppressed problems remain eligible when their indicators
+are shown, even if they are also manually suppressed: maintenance takes
+precedence. Existing widgets adopt these defaults.
+
 Triggers missing a grouping tag are hidden unless **Show triggers with
 missing tags** is enabled. Multiple values use the first sorted value unless
 **Show triggers in every matching tag value** is enabled. Grouping does not
@@ -57,7 +66,8 @@ Macro functions around `{TRIGGER.NAME}` are not supported.
 Click an indicator or card to open Problems filtered to the displayed triggers
 and configured problem tags. Disable **Open Problems when clicked** to select
 without navigating. Problems links require access to that page; large cards can
-exceed the server's URL-length limit.
+exceed the server's URL-length limit. The linked Problems page may include
+suppressed problems excluded from widget severity.
 
 Selection publishes the first associated host and all associated hosts to
 compatible dashboard widgets. Configure the receiving widget to use this grid

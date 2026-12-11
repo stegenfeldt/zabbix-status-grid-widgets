@@ -339,23 +339,27 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 		if (status.pattern) {
 			indicator.classList.add('sg-pattern');
 		}
+		if (host.dimmed) {
+			indicator.classList.add('sg-dimmed');
+		}
 		if (Number(settings.shape) === 1) {
 			indicator.classList.add('sg-circle');
 		}
 
 		indicator.style.setProperty('--sg-size', `${Number(settings.size) || 24}px`);
 		const hoverText = host.hover_text ?? host.name;
-		const statusText = `${host.name}: ${label}${description}`;
+		const maintenanceText = host.dimmed ? ` (${t('In maintenance')})` : '';
+		const statusText = `${host.name}: ${label}${description}${maintenanceText}`;
 		indicator.setAttribute('aria-label', hoverText && hoverText !== host.name
 			? `${hoverText}. ${statusText}`
 			: statusText);
-		indicator.addEventListener('mouseenter', () => this._showIndicatorPreview(indicator, hoverText, label + description));
+		indicator.addEventListener('mouseenter', () => this._showIndicatorPreview(indicator, hoverText, label + description + maintenanceText));
 		indicator.addEventListener('mouseleave', () => {
 			if (document.activeElement !== indicator) {
 				this._hideIndicatorPreview();
 			}
 		});
-		indicator.addEventListener('focus', () => this._showIndicatorPreview(indicator, hoverText, label + description));
+		indicator.addEventListener('focus', () => this._showIndicatorPreview(indicator, hoverText, label + description + maintenanceText));
 		indicator.addEventListener('blur', () => {
 			if (!indicator.matches(':hover')) {
 				this._hideIndicatorPreview();

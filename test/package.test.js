@@ -25,7 +25,8 @@ test('package contains the license and implemented modules, not placeholders', (
 		execFileSync('unzip', ['-p', archive, 'LICENSE'], {encoding: 'utf8'}),
 		fs.readFileSync(path.join(root, 'LICENSE'), 'utf8')
 	);
-	for (const asset of ['assets/css/widget.css', 'assets/js/status-grid-model.js', 'assets/js/class.widget.js']) {
+	for (const asset of ['assets/css/widget.css', 'assets/js/status-grid-model.js', 'assets/js/class.widget.js',
+		'includes/StatusGridMaintenance.php']) {
 		const packaged = execFileSync('unzip', ['-p', archive, `zabbix_trigger_status_grid/${asset}`]);
 		assert.deepEqual(packaged, fs.readFileSync(path.join(root, 'modules/zabbix_host_status_grid', asset)));
 		const itemAsset = execFileSync('unzip', ['-p', archive, `zabbix_item_status_grid/${asset}`]);

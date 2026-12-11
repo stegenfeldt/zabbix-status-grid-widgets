@@ -6,10 +6,22 @@ Notable changes are recorded here. The format follows
 
 ## Unreleased
 
+Planned for 1.0.1.
+
 ### Added
 
 - Ubuntu and RHEL installation guides covering Apache, Nginx, and manual and
   scripted installation.
+- Controls to hide, dim or show maintenance indicators and include manually
+  suppressed problems.
+
+### Changed
+
+- Maintenance indicators are hidden and manually suppressed problems ignored
+  by default, including in existing widgets.
+- Dimmed indicators count in groups but do not affect group status.
+- Multi-host triggers follow Zabbix's all-host maintenance rule; maintenance
+  suppression takes precedence when a problem is also manually suppressed.
 
 ## 1.0.0 - 2026-12-08
 

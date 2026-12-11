@@ -29,6 +29,196 @@ async function until(check, timeout = 90000) {
 	throw new Error('Timed out waiting for Zabbix fixture');
 }
 
+test('maintenance and manual suppression apply across all grids', {
+	skip: !baseUrl || !token || !user || !password,
+	timeout: 360000
+}, async () => {
+	const suffix = `${Date.now()}${Math.floor(Math.random() * 100000)}`;
+	const prefix = `Maintenance grid ${suffix}`;
+	const hostNames = [`grid-maint-${suffix}-a`, `grid-maint-${suffix}-b`];
+	const created = {hosts: []};
+	let browser;
+	try {
+		const group = await api('hostgroup.create', {name: prefix});
+		created.group = group.groupids[0];
+		const scopedGroup = await api('hostgroup.create', {name: `${prefix} scoped`});
+		created.scopedGroup = scopedGroup.groupids[0];
+		const hosts = await api('host.create', hostNames.map((host, index) => ({
+			host,
+			groups: [{groupid: created.group}, ...(index === 0 ? [{groupid: created.scopedGroup}] : [])],
+			tags: [{tag: 'grid-maintenance-role', value: index === 0 ? 'a' : 'b'}]
+		})));
+		created.hosts = hosts.hostids;
+		const items = await api('item.create', hosts.hostids.map((hostid, index) => ({
+			hostid, name: `${prefix} item ${index}`, key_: `grid.maintenance.${suffix}`,
+			type: 2, value_type: 3
+		})));
+		const triggers = await api('trigger.create', [
+			{description: `${prefix} single`, expression: `last(/${hostNames[0]}/grid.maintenance.${suffix})>0`,
+				priority: 4},
+			{description: `${prefix} multi`, expression: hostNames.map((host) =>
+				`last(/${host}/grid.maintenance.${suffix})>0`).join(' and '), priority: 2}
+		]);
+		for (const itemid of items.itemids) {
+			await until(async () => !(await api('history.push', [{itemid, value: '1'}])).data[0].error);
+		}
+		const problems = await until(async () => {
+			const result = await api('problem.get', {
+				output: ['eventid', 'objectid'], objectids: triggers.triggerids
+			});
+			return result.length === 2 ? result : null;
+		});
+		const singleEvent = problems.find((problem) => problem.objectid === triggers.triggerids[0]).eventid;
+		const multiEvent = problems.find((problem) => problem.objectid === triggers.triggerids[1]).eventid;
+		await api('event.acknowledge', {eventids: [singleEvent], action: 32, suppress_until: 0});
+		const suppression = async (eventid) => (await api('problem.get', {
+			eventids: [eventid], output: ['eventid'], selectSuppressionData: ['maintenanceid']
+		}))[0].suppression_data;
+		await until(async () => (await suppression(singleEvent)).some((entry) => entry.maintenanceid === '0'));
+
+		const types = [
+			['Host', 'zabbix_status_grid', []],
+			['Trigger', 'zabbix_trigger_status_grid', [{type: 1, name: 'trigger_name', value: `${prefix}*`}]],
+			['Item', 'zabbix_item_status_grid', [{type: 1, name: 'item_name', value: `${prefix}*`}]]
+		];
+		const modes = [
+			['Default', []],
+			['Dim', [{type: 0, name: 'maintenance', value: 1}]],
+			['Show', [{type: 0, name: 'maintenance', value: 2}]],
+			['Show manual', [{type: 0, name: 'maintenance', value: 2},
+				{type: 0, name: 'include_suppressed', value: 1}]]
+		];
+		const widgets = types.flatMap(([label, type, fields]) => modes.map(([mode, options]) => ({
+			type, name: `${label} ${mode}`, fields: [
+				{type: 2, name: 'groupids.0', value: created.group}, ...fields, ...options
+			]
+		})));
+		widgets.push({type: 'zabbix_trigger_status_grid', name: 'Trigger limit', fields: [
+			{type: 2, name: 'groupids.0', value: created.group},
+			{type: 1, name: 'trigger_name', value: `${prefix}*`},
+			{type: 0, name: 'max_hosts', value: 1}
+		]});
+		widgets.push({type: 'zabbix_trigger_status_grid', name: 'Trigger scoped', fields: [
+			{type: 2, name: 'groupids.0', value: created.scopedGroup},
+			{type: 1, name: 'trigger_name', value: `${prefix}*`},
+			{type: 1, name: 'host_tags.0.tag', value: 'grid-maintenance-role'},
+			{type: 0, name: 'host_tags.0.operator', value: 1},
+			{type: 1, name: 'host_tags.0.value', value: 'a'}
+		]});
+		const dashboard = await api('dashboard.create', {
+			name: prefix, pages: [{widgets: widgets.map((widget, index) => ({
+				...widget, x: (index % 3) * 24, y: Math.floor(index / 3) * 7, width: 24, height: 7
+			}))}]
+		});
+		created.dashboard = dashboard.dashboardids[0];
+		browser = await chromium.launch({headless: true});
+		const page = await browser.newPage({viewport: {width: 1600, height: 1000}});
+		const responses = new Map();
+		const errors = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		page.on('response', (response) => {
+			if (/widget\.zabbix_(?:item_status|trigger_status|status)_grid\.view/.test(response.url())) {
+				response.json().then((data) => responses.set(data.name, data), (error) => errors.push(error.message));
+			}
+		});
+		await page.goto(baseUrl);
+		await page.locator('[name=name]').fill(user);
+		await page.locator('[name=password]').fill(password);
+		await page.locator('[name=enter]').click();
+		const load = async () => {
+			responses.clear();
+			await page.goto(new URL(`zabbix.php?action=dashboard.view&dashboardid=${created.dashboard}`, baseUrl).href);
+			await until(() => responses.size === widgets.length, 30000);
+			assert.deepEqual(errors, []);
+		};
+		const entry = (name, id) => responses.get(name).hosts.find((host) => host.id === id);
+		await load();
+		assert.equal(entry('Trigger Default', triggers.triggerids[0]).severity, null);
+		assert.equal(entry('Trigger Show manual', triggers.triggerids[0]).severity, 4);
+		assert.equal(entry('Host Default', hosts.hostids[0]).severity, 2);
+		assert.equal(entry('Host Show manual', hosts.hostids[0]).severity, 4);
+		assert.equal(entry('Item Default', items.itemids[0]).severity, 2);
+		assert.equal(entry('Item Show manual', items.itemids[0]).severity, 4);
+
+		const now = Math.floor(Date.now() / 1000);
+		const maintenance = await api('maintenance.create', {
+			name: prefix, active_since: now - 60, active_till: now + 1800,
+			hosts: [{hostid: hosts.hostids[0]}],
+			timeperiods: [{timeperiod_type: 0, start_date: now - 60, period: 1200}]
+		});
+		created.maintenance = maintenance.maintenanceids[0];
+		await until(async () => {
+			const state = await api('host.get', {hostids: [hosts.hostids[0]], output: ['maintenance_status']});
+			return state[0].maintenance_status === '1'
+				&& (await suppression(singleEvent)).some((entry) => entry.maintenanceid === created.maintenance);
+		}, 150000);
+		assert.equal((await suppression(multiEvent)).some((entry) => entry.maintenanceid !== '0'), false);
+		await load();
+		assert.equal(entry('Host Default', hosts.hostids[0]), undefined);
+		assert.equal(entry('Item Default', items.itemids[0]), undefined);
+		assert.equal(entry('Trigger Default', triggers.triggerids[0]), undefined);
+		assert.ok(entry('Trigger Default', triggers.triggerids[1]));
+		assert.ok(entry('Trigger scoped', triggers.triggerids[1]));
+		assert.equal(entry('Trigger limit', triggers.triggerids[1]).dimmed, false);
+		assert.equal(entry('Host Dim', hosts.hostids[0]).dimmed, true);
+		assert.equal(entry('Item Dim', items.itemids[0]).dimmed, true);
+		assert.equal(entry('Trigger Dim', triggers.triggerids[0]).dimmed, true);
+		assert.equal(entry('Trigger Dim', triggers.triggerids[1]).dimmed, false);
+		assert.equal(entry('Host Show', hosts.hostids[0]).dimmed, false);
+
+		await api('maintenance.update', {
+			maintenanceid: created.maintenance, hosts: hosts.hostids.map((hostid) => ({hostid}))
+		});
+		await until(async () => {
+			const state = await api('host.get', {hostids: [hosts.hostids[1]], output: ['maintenance_status']});
+			return state[0].maintenance_status === '1'
+				&& (await suppression(multiEvent)).some((entry) => entry.maintenanceid === created.maintenance);
+		}, 150000);
+		await load();
+		for (const name of ['Host Default', 'Trigger Default', 'Item Default']) {
+			assert.equal(responses.get(name).hosts.length, 0);
+		}
+		assert.equal(entry('Trigger Dim', triggers.triggerids[1]).dimmed, true);
+		assert.equal(entry('Trigger Dim', triggers.triggerids[1]).severity, 2);
+		assert.equal(entry('Item Dim', items.itemids[1]).severity, 2);
+		assert.equal(entry('Host Dim', hosts.hostids[1]).severity, 2);
+		assert.equal(entry('Trigger Show', triggers.triggerids[0]).severity, 4);
+		assert.equal(entry('Trigger Show manual', triggers.triggerids[0]).severity, 4);
+
+		await page.getByRole('button', {name: 'Edit dashboard'}).click();
+		for (const name of ['Host Default', 'Trigger Default', 'Item Default']) {
+			const widget = page.locator('.dashboard-grid-widget').filter({has: page.getByText(name, {exact: true})});
+			await widget.getByRole('button', {name: 'Edit widget settings'}).click();
+			const dialog = page.getByRole('dialog');
+			assert.equal(await dialog.locator('[name="maintenance"][value="0"]').isChecked(), true);
+			assert.equal(await dialog.locator('[type="checkbox"][name="include_suppressed"]').isChecked(), false);
+			assert.equal(await dialog.locator('[data-hintbox-contents*="Maintenance controls indicator visibility"]')
+				.count(), 1);
+			await dialog.getByRole('button', {name: 'Cancel'}).click();
+		}
+	}
+	finally {
+		if (browser) {
+			await browser.close();
+		}
+		if (created.maintenance) {
+			await api('maintenance.delete', [created.maintenance]);
+		}
+		if (created.dashboard) {
+			await api('dashboard.delete', [created.dashboard]);
+		}
+		if (created.hosts.length) {
+			await api('host.delete', created.hosts);
+		}
+		if (created.group) {
+			await api('hostgroup.delete', [created.group]);
+		}
+		if (created.scopedGroup) {
+			await api('hostgroup.delete', [created.scopedGroup]);
+		}
+	}
+});
+
 test('Item grid filters, related problems and thresholds', {
 	skip: !baseUrl || !token || !user || !password,
 	timeout: 240000

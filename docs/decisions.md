@@ -17,3 +17,8 @@
 - 2026-12-07: Restored edited ADRs to their original text and recorded current
   decisions in ADRs 0005–0008. Maintain the ADR index without editing
   committed records. — copilot
+- 2026-12-11: Hide maintenance indicators and ignore manually suppressed
+  problems by default, including for existing widgets. Multi-host triggers
+  follow Zabbix's all-host maintenance rule; dimmed indicators count but do
+  not affect group status. Maintenance suppression takes precedence over
+  manual suppression when both apply.

@@ -93,7 +93,8 @@
 	}
 
 	function highestSeverity(node) {
-		const own = node.hosts.reduce((highest, host) => Math.max(highest, severityRank(host)), -1);
+		const own = node.hosts.reduce((highest, host) =>
+			host.dimmed ? highest : Math.max(highest, severityRank(host)), -1);
 		const highest = node.children.reduce((severity, child) => Math.max(severity, highestSeverity(child) ?? -1), own);
 		return highest < 0 ? null : highest;
 	}

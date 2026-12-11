@@ -8,6 +8,9 @@ use CControllerResponseData;
 use CMacrosResolverHelper;
 use CRoleHelper;
 use CSettingsHelper;
+use Modules\StatusGridShared\StatusGridMaintenance;
+
+require_once __DIR__.'/../includes/StatusGridMaintenance.php';
 
 class WidgetView extends CControllerDashboardWidgetView {
 
@@ -15,6 +18,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 		$fields = $this->fields_values;
 		$max_hosts = max(1, min(999999, (int) ($fields['max_hosts']
 			?? CSettingsHelper::get(CSettingsHelper::SEARCH_LIMIT))));
+		$maintenance = (int) ($fields['maintenance'] ?? StatusGridMaintenance::HIDE);
+		$include_suppressed = !empty($fields['include_suppressed']);
 
 		$settings = [
 			'tag_keys' => (string) ($fields['tag_keys'] ?? 'sim-dc,sim-rack,role'),
@@ -37,11 +42,14 @@ class WidgetView extends CControllerDashboardWidgetView {
 		];
 
 		$host_params = [
-			'output' => ['hostid', 'host', 'name'],
+			'output' => ['hostid', 'host', 'name', 'maintenance_status'],
 			'selectTags' => ['tag', 'value'],
 			'monitored_hosts' => true,
 			'limit' => $max_hosts + 1
 		];
+		if ($maintenance === StatusGridMaintenance::HIDE) {
+			$host_params['filter'] = ['maintenance_status' => HOST_MAINTENANCE_STATUS_OFF];
+		}
 
 		$groupids = $fields['groupids'] ?? [];
 		if ($groupids) {
@@ -76,6 +84,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 
 			$active_problems = $triggers ? API::Problem()->get([
 				'output' => ['objectid', 'name', 'severity'],
+				'selectSuppressionData' => ['maintenanceid'],
 				'hostids' => array_column($hosts, 'hostid'),
 				'objectids' => array_keys($triggers),
 				'evaltype' => $settings['problem_tags_evaltype'],
@@ -83,6 +92,9 @@ class WidgetView extends CControllerDashboardWidgetView {
 			]) : [];
 
 			foreach ($active_problems as $active_problem) {
+				if (!StatusGridMaintenance::includeProblem($active_problem, $include_suppressed)) {
+					continue;
+				}
 				$severity = (int) $active_problem['severity'];
 				$description = (string) $active_problem['name'];
 
@@ -120,6 +132,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'name' => (string) ($host['name'] !== '' ? $host['name'] : $host['host']),
 				'hover_text' => $hover_labels[$hostid],
 				'tags' => $tags,
+				'dimmed' => $maintenance === StatusGridMaintenance::DIM
+					&& (int) $host['maintenance_status'] === HOST_MAINTENANCE_STATUS_ON,
 				'severity' => $problem['severity'] ?? null,
 				'problem' => $problem['description'] ?? ''
 			];
