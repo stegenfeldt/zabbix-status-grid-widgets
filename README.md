@@ -69,6 +69,10 @@ Rebuilding the package removes its old SBOM; run `make sbom` to regenerate it.
    and enable the desired status grids.
 3. Add a status grid widget to a dashboard and configure its tag layers.
 
+For detailed package installation, see the
+[Ubuntu guide](docs/guides/install-ubuntu.md) or
+[RHEL guide](docs/guides/install-rhel.md). Each covers Apache and Nginx.
+
 The widgets were tested with Zabbix 7.4.16 and 8.0.0. Dashboard viewers need
 permission to view the displayed hosts, triggers and items, as well as any
 linked pages.

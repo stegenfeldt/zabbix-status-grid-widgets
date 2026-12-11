@@ -6,6 +6,11 @@ Notable changes are recorded here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Ubuntu and RHEL installation guides covering Apache, Nginx, and manual and
+  scripted installation.
+
 ## 1.0.0 - 2026-12-08
 
 First stable release. Host, Trigger and Item status grids were tested with
