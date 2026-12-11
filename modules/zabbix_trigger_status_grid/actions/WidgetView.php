@@ -7,11 +7,17 @@ use CControllerDashboardWidgetView;
 use CControllerResponseData;
 use CMacrosResolverHelper;
 use CRoleHelper;
+use CSeverityHelper;
 use CSettingsHelper;
+use Modules\StatusGridShared\StatusGridMaintenance;
+
+require_once __DIR__.'/../includes/StatusGridMaintenance.php';
 
 class WidgetView extends CControllerDashboardWidgetView {
 	protected function doAction(): void {
 		$fields = $this->fields_values;
+		$maintenance = (int) ($fields['maintenance'] ?? StatusGridMaintenance::HIDE);
+		$include_suppressed = !empty($fields['include_suppressed']);
 		$group_tag_keys = array_fill_keys(array_filter(
 			array_map('trim', explode(',', (string) ($fields['tag_keys'] ?? ''))),
 			static fn($key) => $key !== ''
@@ -25,6 +31,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'show_tag_names' => !empty($fields['show_tag_names']),
 			'problem_tags' => array_values($fields['problem_tags'] ?? []),
 			'problem_tags_evaltype' => (int) ($fields['problem_tags_evaltype'] ?? TAG_EVAL_TYPE_AND_OR),
+			'severity_names' => array_column(CSeverityHelper::getSeverities(), 'label'),
 			'problem_view_show' => TRIGGERS_OPTION_IN_PROBLEM,
 			'show_unspecified' => !empty($fields['show_unspecified']),
 			'duplicate_hosts' => !empty($fields['duplicate_hosts']),
@@ -45,7 +52,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'monitored' => true,
 			'expandDescription' => true,
 			'selectTags' => ['tag', 'value'],
-			'selectHosts' => ['hostid', 'name'],
+			'selectHosts' => ['hostid', 'name', 'maintenance_status'],
 			'evaltype' => (int) ($fields['trigger_tags_evaltype'] ?? TAG_EVAL_TYPE_AND_OR),
 			'tags' => ($fields['trigger_tags'] ?? []) ?: null,
 			'sortfield' => 'triggerid',
@@ -80,6 +87,28 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$params['selectItems'] = ['itemid'];
 		}
 
+		if ($has_matching_hosts && $maintenance === StatusGridMaintenance::HIDE) {
+			if (isset($params['groupids']) || isset($params['hostids'])) {
+				// Group/tag matching and a non-maintenance host may refer to different hosts.
+				$candidate_params = $params;
+				$candidate_params['output'] = ['triggerid'];
+				unset($candidate_params['limit'], $candidate_params['selectTags'], $candidate_params['selectHosts'],
+					$candidate_params['selectItems'], $candidate_params['expandDescription']);
+				$params['triggerids'] = array_keys(API::Trigger()->get($candidate_params));
+				$has_matching_hosts = (bool) $params['triggerids'];
+				unset($params['groupids']);
+			}
+			if ($has_matching_hosts) {
+				$available_hosts = API::Host()->get([
+					'output' => ['hostid'],
+					'monitored_hosts' => true,
+					'with_monitored_triggers' => true,
+					'filter' => ['maintenance_status' => HOST_MAINTENANCE_STATUS_OFF]
+				]);
+				$has_matching_hosts = (bool) $available_hosts;
+				$params['hostids'] = array_column($available_hosts, 'hostid');
+			}
+		}
 		$triggers = $has_matching_hosts ? API::Trigger()->get($params) : [];
 		$source_truncated = count($triggers) > $limit;
 		if ($source_truncated) {
@@ -122,11 +151,15 @@ class WidgetView extends CControllerDashboardWidgetView {
 		$problems = [];
 		$active_problems = $triggers ? API::Problem()->get([
 			'output' => ['objectid', 'name', 'severity'],
+			'selectSuppressionData' => ['maintenanceid'],
 			'objectids' => array_keys($triggers),
 			'evaltype' => $settings['problem_tags_evaltype'],
 			'tags' => $settings['problem_tags'] ?: null
 		]) : [];
 		foreach ($active_problems as $problem) {
+			if (!StatusGridMaintenance::includeProblem($problem, $include_suppressed)) {
+				continue;
+			}
 			$id = (string) $problem['objectid'];
 			$severity = (int) $problem['severity'];
 			$name = (string) $problem['name'];
@@ -181,6 +214,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'hover_text' => $trigger['hover_text'],
 				'hostids' => $hostids,
 				'tags' => $tags,
+				'dimmed' => $maintenance === StatusGridMaintenance::DIM
+					&& StatusGridMaintenance::allHostsInMaintenance($trigger['hosts']),
 				'severity' => $problem['severity'] ?? null,
 				'problem' => $problem['description'] ?? ''
 			];

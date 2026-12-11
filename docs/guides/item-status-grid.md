@@ -47,6 +47,16 @@ monitored triggers referencing the item. **Related trigger tags** and
 **Problem tags** filter those problems, not the source items. A matching
 problem takes precedence over unavailable item data. Without a matching
 problem, an unsupported item or an item without a recent value is **Unknown**.
+In **Related problems** mode, severity labels use names configured in
+**Administration → General → Trigger displaying options**.
+
+**Items in maintenance** defaults to **Hide**; choose **Dim** or **Show** to
+keep items whose hosts are in maintenance. Dimmed indicators count in groups
+but do not affect group status. **Include manually suppressed problems** is
+off by default and applies only to related-problem coloring. Maintenance-
+suppressed problems remain eligible when their indicators are shown, even if
+they are also manually suppressed: maintenance takes precedence. Existing
+widgets adopt these defaults.
 
 **Value thresholds** uses the latest numeric value and the color of the
 highest threshold at or below it. Values below the first threshold use the
@@ -79,7 +89,8 @@ dashboard, then select an item in the grid to update the graph. If creating
 the dashboard through the API, give the Item grid widget a `reference` field
 so other widgets can refer to it.
 Linked pages require viewer access; large card links can exceed the server's
-URL-length limit.
+URL-length limit. The linked Problems page may include suppressed problems
+excluded from widget status.
 
 ## Appearance and troubleshooting
 

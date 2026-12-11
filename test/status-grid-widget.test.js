@@ -130,6 +130,32 @@ test('legend is shown by default and can be hidden without hiding the summary', 
 	assert.equal(await page.locator('.sg-legend-item').count(), 7);
 });
 
+test('uses configured Zabbix severity names in the legend and status labels', async () => {
+	const severityNames = [
+		'Custom not classified',
+		'Custom information',
+		'Custom warning',
+		'Custom average',
+		'Custom high',
+		'Custom disaster'
+	];
+	await render({severity_names: severityNames});
+
+	assert.deepEqual(await page.locator('.sg-legend-item').allInnerTexts(), [
+		'Custom disaster',
+		'Custom high',
+		'Custom average',
+		'Custom warning',
+		'Custom information',
+		'Custom not classified',
+		'OK / No alerts'
+	]);
+	assert.equal(await page.locator('.sg-indicator[data-hostid="1"]').getAttribute('aria-label'),
+		'one: Custom warning - Disk');
+	assert.equal(await page.locator('.sg-group[data-level="0"] .sg-group-severity').first()
+		.getAttribute('aria-label'), 'Custom warning');
+});
+
 test('summary sits in the footer below host counts and remains reachable when content overflows', async () => {
 	await page.addStyleTag({content: 'footer { min-width: 1200px; padding: 55px 10px 10px; }'});
 	await page.locator('.widget-body').evaluate((el) => {
@@ -508,6 +534,37 @@ test('item problem mode shows unknowns, links related triggers and publishes ite
 		{_hostid: ['12'], _hostids: ['12'], _itemid: ['102'], _itemids: ['102']});
 	await page.evaluate(() => widget.onResize());
 	assert.equal(await page.locator('.sg-indicator[data-itemid="102"]').getAttribute('aria-pressed'), 'true');
+});
+
+test('dimmed indicators remain counted but do not affect host or item group status', async () => {
+	const dimmedHosts = [
+		{id: '1', name: 'maintenance', severity: 5, problem: 'Outage', dimmed: true,
+			tags: [{tag: 'scope', value: 'prod'}]},
+		{id: '2', name: 'normal', severity: 2, problem: 'Warning',
+			tags: [{tag: 'scope', value: 'prod'}]}
+	];
+	await render({tag_keys: 'scope', show_counts: true}, dimmedHosts);
+	const indicator = page.locator('.sg-indicator[data-hostid="1"]');
+	assert.equal(await indicator.evaluate((el) => getComputedStyle(el).opacity), '0.4');
+	assert.match(await indicator.getAttribute('aria-label'), /In maintenance/);
+	assert.equal(await page.locator('.sg-group[data-level="0"] .sg-group-severity').first()
+		.getAttribute('data-severity'), '2');
+	assert.equal(await page.locator('.sg-count').first().innerText(), '2 hosts');
+
+	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.v3.js')});
+	await page.evaluate(({settings, hosts}) => {
+		const widget = new CWidgetZabbixItemStatusGrid();
+		widget.onInitialize();
+		widget._body = document.querySelector('.widget-body');
+		widget._render({settings, hosts});
+	}, {
+		settings: {...settings, mode: 0, click_action: 2, tag_keys: 'scope', show_counts: true},
+		hosts: dimmedHosts.map((host) => ({...host, status: 'problem', rank: host.severity + 2,
+			details: '', hostids: [host.id], triggerids: []}))
+	});
+	assert.equal(await page.locator('.sg-group[data-level="0"] .sg-group-severity').first()
+		.getAttribute('data-severity'), '2');
+	assert.equal(await page.locator('.sg-count').first().innerText(), '2 items');
 });
 
 test('item threshold mode colors values, marks unknown and links to item history', async () => {

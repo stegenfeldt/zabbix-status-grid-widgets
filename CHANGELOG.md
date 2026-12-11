@@ -6,6 +6,28 @@ Notable changes are recorded here. The format follows
 
 ## Unreleased
 
+## 1.0.1 - 2026-12-11
+
+### Added
+
+- Ubuntu and RHEL installation guides covering Apache, Nginx, and manual and
+  scripted installation.
+- Controls to hide, dim or show maintenance indicators and include manually
+  suppressed problems.
+
+### Changed
+
+- Maintenance indicators are hidden and manually suppressed problems ignored
+  by default, including in existing widgets.
+- Dimmed indicators count in groups but do not affect group status.
+- Multi-host triggers follow Zabbix's all-host maintenance rule; maintenance
+  suppression takes precedence when a problem is also manually suppressed.
+
+### Fixed
+
+- Problem-based grid legends and status labels use configured Zabbix severity
+  names.
+
 ## 1.0.0 - 2026-12-08
 
 First stable release. Host, Trigger and Item status grids were tested with

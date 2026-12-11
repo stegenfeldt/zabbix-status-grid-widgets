@@ -44,18 +44,20 @@ multi-host trigger using existing `sim.clock` items.
 Run `node --test test/item-grid.integration.test.js` with the same variables
 to test Item grid against a monitored `sim-lab` host with inherited template
 tags. The test creates temporary trapper items, triggers, problems and a
-dashboard, then deletes the dashboard, triggers and items. Run these tests
-only on a development instance where those changes are acceptable.
+dashboard, then deletes the dashboard, triggers and items. The maintenance
+test also creates temporary hosts, a host group and a maintenance period, and
+manually suppresses a test problem. Run these tests only on a development
+instance where those changes are acceptable.
 
 The package command creates
-`dist/zabbix-status-grid-1.0.0.zip`. It contains the license, changelog and
+`dist/zabbix-status-grid-1.0.1.zip`. It contains the license, changelog and
 all three module directories at its root.
 The package includes tracked module files from the working tree; stage new
 module files before building. It does not include untracked or ignored files.
 
 To generate an SPDX JSON SBOM for the actual package, install
 [Syft](https://github.com/anchore/syft), then run `make sbom`. This rebuilds
-the package and writes `dist/zabbix-status-grid-1.0.0.spdx.json` beside
+the package and writes `dist/zabbix-status-grid-1.0.1.spdx.json` beside
 it. Attach both files to the release. The SBOM lists packaged files and
 discovered components, not development dependencies or the customer's Zabbix
 installation. Review it for components automatic detection may have missed.
@@ -69,9 +71,18 @@ Rebuilding the package removes its old SBOM; run `make sbom` to regenerate it.
    and enable the desired status grids.
 3. Add a status grid widget to a dashboard and configure its tag layers.
 
+For detailed package installation, see the
+[Ubuntu guide](docs/guides/install-ubuntu.md) or
+[RHEL guide](docs/guides/install-rhel.md). Each covers Apache and Nginx.
+
 The widgets were tested with Zabbix 7.4.16 and 8.0.0. Dashboard viewers need
 permission to view the displayed hosts, triggers and items, as well as any
 linked pages.
+
+Maintenance indicators are hidden by default; each widget can dim or show
+them instead. Manually suppressed problems are ignored by default. These
+defaults also apply to existing widgets; see the widget guides for precedence
+and group-status behavior.
 
 If upgrading from the former `zabbix_status_grid/` directory, disable the old
 module, replace that directory with `zabbix_host_status_grid/`, then scan and

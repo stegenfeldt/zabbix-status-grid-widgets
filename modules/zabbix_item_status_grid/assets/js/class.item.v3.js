@@ -46,7 +46,7 @@ class CWidgetZabbixItemStatusGrid extends CWidgetZabbixStatusGrid {
 		let best = null;
 		const visit = (group) => {
 			for (const item of group.hosts) {
-				if (best === null || item.rank > best.rank) {
+				if (!item.dimmed && (best === null || item.rank > best.rank)) {
 					best = item;
 				}
 			}

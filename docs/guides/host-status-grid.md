@@ -27,6 +27,13 @@ problem, or the OK color when there are no matching problems.
 matching problems appears as OK even if it has other active problems. Use
 And/Or or Or to combine tag conditions.
 
+**Hosts in maintenance** defaults to **Hide**; choose **Dim** or **Show** to
+keep their indicators. Dimmed indicators count in groups but do not affect
+group severity. **Include manually suppressed problems** is off by default.
+Maintenance-suppressed problems remain eligible when their indicators are
+shown, even if they are also manually suppressed: maintenance takes
+precedence. Existing widgets adopt these defaults.
+
 Hosts missing a grouping tag are hidden by default. Enable **Show hosts with
 missing tags** to include them under **(Unspecified)**. Hosts with multiple
 values for a key use the first sorted value by default; enable **Show hosts
@@ -44,11 +51,14 @@ Group markers show the highest matching severity in each group. Hover or focus
 an indicator to see its host and top problem in an offset preview. **Hover
 text** defaults to `{HOST.NAME}` and supports host, interface and inventory
 macros, user macros and macro functions, but not item macros.
+The severity legend and indicator labels use names configured in
+**Administration → General → Trigger displaying options**.
 
 Click an indicator to select its host and open filtered Problems; click a group
 card to open Problems for the hosts in that card. Disable **Open Problems when
 clicked** to select without navigating. Problems links require access to that
-page; very large cards can exceed the server's URL-length limit.
+page; very large cards can exceed the server's URL-length limit. The linked
+Problems page may include suppressed problems excluded from widget severity.
 
 The selected host is available as a dashboard data source for compatible
 widgets. Configure the receiving widget to use this grid as its host source.

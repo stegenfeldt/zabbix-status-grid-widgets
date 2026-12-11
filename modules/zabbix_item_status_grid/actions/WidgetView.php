@@ -8,13 +8,19 @@ use CControllerResponseData;
 use CMacrosResolverHelper;
 use CNumberParser;
 use CRoleHelper;
+use CSeverityHelper;
 use CSettingsHelper;
 use Manager;
 use Modules\ZabbixItemStatusGrid\Includes\WidgetForm;
+use Modules\StatusGridShared\StatusGridMaintenance;
+
+require_once __DIR__.'/../includes/StatusGridMaintenance.php';
 
 class WidgetView extends CControllerDashboardWidgetView {
 	protected function doAction(): void {
 		$fields = $this->fields_values;
+		$maintenance = (int) ($fields['maintenance'] ?? StatusGridMaintenance::HIDE);
+		$include_suppressed = !empty($fields['include_suppressed']);
 		$limit = max(1, min(999999, (int) ($fields['max_hosts']
 			?? CSettingsHelper::get(CSettingsHelper::SEARCH_LIMIT))));
 		$mode = (int) ($fields['mode'] ?? WidgetForm::MODE_PROBLEMS);
@@ -31,6 +37,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'show_tag_names' => !empty($fields['show_tag_names']),
 			'problem_tags' => array_values($fields['problem_tags'] ?? []),
 			'problem_tags_evaltype' => (int) ($fields['problem_tags_evaltype'] ?? TAG_EVAL_TYPE_AND_OR),
+			'severity_names' => array_column(CSeverityHelper::getSeverities(), 'label'),
 			'problem_view_show' => TRIGGERS_OPTION_IN_PROBLEM,
 			'show_unspecified' => !empty($fields['show_unspecified']),
 			'duplicate_hosts' => !empty($fields['duplicate_hosts']),
@@ -55,7 +62,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'output' => ['itemid', 'hostid', 'name_resolved', 'key_', 'units', 'value_type', 'state'],
 			'monitored' => true,
 			'webitems' => true,
-			'selectHosts' => ['name'],
+			'selectHosts' => ['name', 'maintenance_status'],
 			'selectTags' => ['tag', 'value'],
 			'selectValueMap' => ['mappings'],
 			'evaltype' => (int) ($fields['item_tags_evaltype'] ?? TAG_EVAL_TYPE_AND_OR),
@@ -68,16 +75,20 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$params['groupids'] = getSubGroups($fields['groupids']);
 		}
 		$has_hosts = true;
-		if (!empty($fields['host_tags'])) {
-			$hosts = API::Host()->get([
+		if (!empty($fields['host_tags']) || $maintenance === StatusGridMaintenance::HIDE) {
+			$host_params = [
 				'output' => ['hostid'],
 				'groupids' => $params['groupids'] ?? null,
 				'monitored_hosts' => true,
 				'with_items' => true,
 				'evaltype' => (int) ($fields['host_tags_evaltype'] ?? TAG_EVAL_TYPE_AND_OR),
-				'tags' => $fields['host_tags'],
+				'tags' => ($fields['host_tags'] ?? []) ?: null,
 				'inheritedTags' => true
-			]);
+			];
+			if ($maintenance === StatusGridMaintenance::HIDE) {
+				$host_params['filter'] = ['maintenance_status' => HOST_MAINTENANCE_STATUS_OFF];
+			}
+			$hosts = API::Host()->get($host_params);
 			$has_hosts = (bool) $hosts;
 			if ($has_hosts) {
 				$params['hostids'] = array_column($hosts, 'hostid');
@@ -126,11 +137,15 @@ class WidgetView extends CControllerDashboardWidgetView {
 			}
 			$active = $mode === WidgetForm::MODE_PROBLEMS && $triggers ? API::Problem()->get([
 				'output' => ['objectid', 'name', 'severity'],
+				'selectSuppressionData' => ['maintenanceid'],
 				'objectids' => array_keys($triggers),
 				'evaltype' => $settings['problem_tags_evaltype'],
 				'tags' => $settings['problem_tags'] ?: null
 			]) : [];
 			foreach ($active as $problem) {
+				if (!StatusGridMaintenance::includeProblem($problem, $include_suppressed)) {
+					continue;
+				}
 				$triggerid = $problem['objectid'];
 				foreach ($triggers[$triggerid]['items'] as $item) {
 					$itemid = $item['itemid'];
@@ -223,6 +238,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'hostids' => [(string) $item['hostid']],
 				'triggerids' => array_values($related[$id] ?? []),
 				'tags' => $tags,
+				'dimmed' => $maintenance === StatusGridMaintenance::DIM
+					&& StatusGridMaintenance::allHostsInMaintenance($item['hosts']),
 				'severity' => $problem['severity'] ?? null,
 				'problem' => $problem['name'] ?? '',
 				'status' => $status,

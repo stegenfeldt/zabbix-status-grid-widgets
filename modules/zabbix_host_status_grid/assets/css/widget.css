@@ -216,6 +216,10 @@
 	width: var(--sg-size, 24px);
 }
 
+.sg-indicator.sg-dimmed {
+	opacity: 0.4;
+}
+
 .sg-root .sg-host-list .sg-indicator {
 	color: inherit;
 }

@@ -83,3 +83,16 @@ test('sorts higher severities first and enforces the indicator cap', () => {
 	assert.deepEqual(limited.tree.children.map((node) => node.label), ['South', 'West']);
 	assert.equal(limited.tree.children[0].children[0].hosts[0].id, '3');
 });
+
+test('dimmed indicators count but do not contribute to group severity', () => {
+	const tree = buildTree([
+		{id: '1', name: 'dimmed', severity: 5, dimmed: true, tags: [{tag: 'dc', value: 'A'}]},
+		{id: '2', name: 'visible', severity: 2, tags: [{tag: 'dc', value: 'A'}]},
+		{id: '3', name: 'dimmed only', severity: 4, dimmed: true, tags: [{tag: 'dc', value: 'B'}]}
+	], 'dc');
+
+	assert.equal(countIndicators(tree), 3);
+	assert.equal(countUniqueHosts(tree).size, 3);
+	assert.equal(highestSeverity(tree.children[0]), 2);
+	assert.equal(highestSeverity(tree.children[1]), null);
+});

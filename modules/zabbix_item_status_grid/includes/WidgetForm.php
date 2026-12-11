@@ -60,6 +60,11 @@ class WidgetForm extends CWidgetForm {
 				TAG_EVAL_TYPE_AND_OR => _('And/Or'), TAG_EVAL_TYPE_OR => _('Or')
 			]))->setDefault(TAG_EVAL_TYPE_AND_OR))
 			->addField(new CWidgetFieldTags('problem_tags'))
+			->addField((new CWidgetFieldRadioButtonList('maintenance', _('Items in maintenance'), [
+				0 => _('Hide'), 1 => _('Dim'), 2 => _('Show')
+			]))->setDefault(0))
+			->addField((new CWidgetFieldCheckBox('include_suppressed', _('Include manually suppressed problems')))
+				->setDefault(0))
 			->addField(new CWidgetFieldThresholds('thresholds', _('Value thresholds')))
 			->addField((new CWidgetFieldCheckBox('interpolation', _('Color interpolation')))->setDefault(0))
 			->addField((new CWidgetFieldCheckBox('show_unspecified', _('Show items with missing tags')))->setDefault(0))
