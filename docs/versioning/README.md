@@ -1,7 +1,7 @@
 # Versioning
 
 This project follows [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
-The current version is `1.0.0`.
+The current version is `1.0.1`.
 
 The public interface includes documented widget IDs, saved configuration
 fields, dashboard data outputs, installation layout and user-visible behavior.

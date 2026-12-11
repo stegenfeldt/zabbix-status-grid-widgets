@@ -50,14 +50,14 @@ manually suppresses a test problem. Run these tests only on a development
 instance where those changes are acceptable.
 
 The package command creates
-`dist/zabbix-status-grid-1.0.0.zip`. It contains the license, changelog and
+`dist/zabbix-status-grid-1.0.1.zip`. It contains the license, changelog and
 all three module directories at its root.
 The package includes tracked module files from the working tree; stage new
 module files before building. It does not include untracked or ignored files.
 
 To generate an SPDX JSON SBOM for the actual package, install
 [Syft](https://github.com/anchore/syft), then run `make sbom`. This rebuilds
-the package and writes `dist/zabbix-status-grid-1.0.0.spdx.json` beside
+the package and writes `dist/zabbix-status-grid-1.0.1.spdx.json` beside
 it. Attach both files to the release. The SBOM lists packaged files and
 discovered components, not development dependencies or the customer's Zabbix
 installation. Review it for components automatic detection may have missed.

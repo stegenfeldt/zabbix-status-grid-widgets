@@ -56,9 +56,9 @@ each step in order and stop if a command fails.
 1. Inspect the archive and extract it to a new staging directory:
 
    ```sh
-   unzip -l "$HOME/Downloads/zabbix-status-grid-1.0.0.zip"
+   unzip -l "$HOME/Downloads/zabbix-status-grid-1.0.1.zip"
    mkdir "$HOME/zabbix-widget-install" &&
-     unzip -q "$HOME/Downloads/zabbix-status-grid-1.0.0.zip" -d "$HOME/zabbix-widget-install"
+     unzip -q "$HOME/Downloads/zabbix-status-grid-1.0.1.zip" -d "$HOME/zabbix-widget-install"
    ```
 
    If the staging directory already exists, choose another empty, new
@@ -120,7 +120,7 @@ each step in order and stop if a command fails.
 1. Set `ARCHIVE` to its actual path and inspect its contents:
 
    ```sh
-   ARCHIVE="$HOME/Downloads/zabbix-status-grid-1.0.0.zip"
+   ARCHIVE="$HOME/Downloads/zabbix-status-grid-1.0.1.zip"
    unzip -l "$ARCHIVE"
    ```
 
