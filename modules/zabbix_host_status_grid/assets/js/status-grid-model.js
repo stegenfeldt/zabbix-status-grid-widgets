@@ -16,7 +16,14 @@
 			: Number(host.severity);
 	}
 
-	function sortHosts(hosts) {
+	function sortHosts(hosts, sortOrder) {
+		if (sortOrder === 1 || sortOrder === 2) {
+			const direction = sortOrder === 1 ? 1 : -1;
+			return hosts.sort((a, b) => direction * (
+				collator.compare(a.sort_name ?? a.name, b.sort_name ?? b.name)
+				|| collator.compare(a.name, b.name)
+			) || collator.compare(String(a.id), String(b.id)));
+		}
 		return hosts.sort((a, b) => severityRank(b) - severityRank(a) || collator.compare(a.name, b.name));
 	}
 
@@ -77,7 +84,7 @@
 		}
 
 		const sortTree = (node) => {
-			sortHosts(node.hosts);
+			sortHosts(node.hosts, options.sortOrder);
 			node.children = node.children
 				.map(sortTree)
 				.filter((child) => child.hosts.length > 0 || child.children.length > 0)

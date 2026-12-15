@@ -33,6 +33,8 @@ $groupids_field = new CWidgetFieldMultiSelectGroupView($data['fields']['groupids
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['interpolation']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['show_unspecified']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['duplicate_hosts']))
+	->addField((new CWidgetFieldRadioButtonListView($data['fields']['sort_order']))
+		->setFieldHint(makeHelpIcon(_('Sorts indicators within each group. When the source or display cap is reached, not all matching items may be shown.'))))
 	->addField((new CWidgetFieldCheckBoxView($data['fields']['compact_view']))
 		->setFieldHint(makeHelpIcon(_('Combines indicators into one grid and hides group cards and their status markers. Best for a single group.'))))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['show_counts']))

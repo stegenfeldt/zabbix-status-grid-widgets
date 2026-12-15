@@ -87,6 +87,8 @@ test('Item grid can hide items without recent data before applying the limit', {
 
 		const cases = [
 			['Default', []],
+			['Ascending', [{type: 0, name: 'sort_order', value: 1}]],
+			['Descending', [{type: 0, name: 'sort_order', value: 2}]],
 			['Hidden', [{type: 0, name: 'hide_no_data', value: 1}]],
 			['Thresholds', [{type: 0, name: 'hide_no_data', value: 1}, {type: 0, name: 'mode', value: 1}]],
 			['Limit', [{type: 0, name: 'hide_no_data', value: 1}, {type: 0, name: 'max_hosts', value: 2}]],
@@ -130,6 +132,18 @@ test('Item grid can hide items without recent data before applying the limit', {
 		await until(() => responses.size === cases.length, 30000);
 		const ids = (name) => responses.get(name).hosts.map((item) => item.id);
 		assert.deepEqual(ids('Default'), created.items);
+		assert.equal(responses.get('Default').settings.sort_order, 0);
+		assert.equal(responses.get('Ascending').settings.sort_order, 1);
+		assert.equal(responses.get('Descending').settings.sort_order, 2);
+		for (const [name, expected] of [
+			['Ascending', [1, 0, 2, 4, 5, 3]],
+			['Descending', [3, 5, 4, 2, 0, 1]]
+		]) {
+			const widget = page.locator('.dashboard-grid-widget').filter({has: page.getByText(name, {exact: true})});
+			await until(async () => await widget.locator('.sg-indicator').count() === expected.length);
+			assert.deepEqual(await widget.locator('.sg-indicator').evaluateAll((elements) =>
+				elements.map((element) => element.dataset.itemid)), expected.map((index) => created.items[index]));
+		}
 		assert.equal(responses.get('Default').hosts[0].status, 'problem');
 		assert.deepEqual(ids('Hidden'), created.items.slice(3));
 		assert.deepEqual(ids('Thresholds'), created.items.slice(3));
@@ -150,6 +164,8 @@ test('Item grid can hide items without recent data before applying the limit', {
 		const dialog = page.getByRole('dialog');
 		const checkbox = dialog.getByLabel('Hide items without recent data');
 		assert.equal(await checkbox.isChecked(), false);
+		assert.equal(await dialog.getByLabel('Status (highest first)').isChecked(), true);
+		await dialog.getByLabel('Item name (descending)').check();
 		assert.equal(await dialog.locator('[data-hintbox-contents*="even if they have related problems"]').count(), 1);
 		await checkbox.check();
 		const update = page.waitForResponse((response) =>
@@ -161,6 +177,7 @@ test('Item grid can hide items without recent data before applying the limit', {
 		const saved = await api('dashboard.get', {dashboardids: [created.dashboard], selectPages: 'extend'});
 		const fields = saved[0].pages[0].widgets.find((entry) => entry.name === 'Default').fields;
 		assert.equal(fields.find((field) => field.name === 'hide_no_data').value, '1');
+		assert.equal(fields.find((field) => field.name === 'sort_order').value, '2');
 	}
 	finally {
 		if (browser) {

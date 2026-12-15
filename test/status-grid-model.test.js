@@ -84,6 +84,22 @@ test('sorts higher severities first and enforces the indicator cap', () => {
 	assert.equal(limited.tree.children[0].children[0].hosts[0].id, '3');
 });
 
+test('sorts item names naturally within groups independently of status', () => {
+	const items = [
+		{id: '3', name: 'host A: disk 10', sort_name: 'disk 10', rank: 9, tags: [{tag: 'g', value: 'A'}]},
+		{id: '2', name: 'host Z: disk 2', sort_name: 'disk 2', rank: 0, tags: [{tag: 'g', value: 'A'}]},
+		{id: '1', name: 'host A: disk 2', sort_name: 'disk 2', rank: 1, tags: [{tag: 'g', value: 'A'}]},
+		{id: '4', name: 'host B: disk 1', sort_name: 'disk 1', rank: 0, tags: [{tag: 'g', value: 'B'}]}
+	];
+	const ids = (order) => buildTree(items, 'g', {sortOrder: order}).children
+		.map((group) => group.hosts.map((item) => item.id));
+	assert.deepEqual(ids(undefined), [['3', '1', '2'], ['4']]);
+	assert.deepEqual(ids(1), [['1', '2', '3'], ['4']]);
+	assert.deepEqual(ids(2), [['3', '2', '1'], ['4']]);
+	assert.deepEqual(limitTree(buildTree(items, '', {sortOrder: 1}), 2).tree.hosts.map((item) => item.id),
+		['4', '1']);
+});
+
 test('dimmed indicators count but do not contribute to group severity', () => {
 	const tree = buildTree([
 		{id: '1', name: 'dimmed', severity: 5, dimmed: true, tags: [{tag: 'dc', value: 'A'}]},

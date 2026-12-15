@@ -41,6 +41,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'problem_view_show' => TRIGGERS_OPTION_IN_PROBLEM,
 			'show_unspecified' => !empty($fields['show_unspecified']),
 			'duplicate_hosts' => !empty($fields['duplicate_hosts']),
+			'sort_order' => (int) ($fields['sort_order'] ?? WidgetForm::SORT_STATUS),
 			'compact_view' => !empty($fields['compact_view']),
 			'show_counts' => !empty($fields['show_counts']),
 			'show_legend' => !array_key_exists('show_legend', $fields) || !empty($fields['show_legend']),
@@ -279,6 +280,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$result[] = [
 				'id' => $id,
 				'name' => ($item['hosts'][0]['name'] ?? '').': '.$item['name_resolved'],
+				'sort_name' => $item['name_resolved'],
 				'hover_text' => $item['hover_text'],
 				'is_numeric' => $numeric,
 				'hostids' => [(string) $item['hostid']],
