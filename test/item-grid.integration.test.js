@@ -29,6 +29,86 @@ async function until(check, timeout = 90000) {
 	throw new Error('Timed out waiting for Zabbix fixture');
 }
 
+test('Item threshold color pickers work independently of the previous palette', {
+	skip: !baseUrl || !token || !user || !password,
+	timeout: 120000
+}, async () => {
+	const dashboard = await api('dashboard.create', {
+		name: `Temporary threshold color test ${Date.now()}`,
+		...(process.env.ZABBIX_GRID_TEST_USERID
+			? {users: [{userid: process.env.ZABBIX_GRID_TEST_USERID, permission: 3}]} : {}),
+		pages: [{widgets: [{
+			type: 'zabbix_item_status_grid', name: 'Threshold colors',
+			x: 0, y: 0, width: 24, height: 8,
+			fields: [{type: 0, name: 'mode', value: 1}]
+		}]}]
+	});
+	const dashboardId = dashboard.dashboardids[0];
+	let browser;
+	try {
+		browser = await chromium.launch({headless: true});
+		const page = await browser.newPage({viewport: {width: 1600, height: 1000}});
+		const errors = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		await page.goto(baseUrl);
+		await page.locator('[name=name]').fill(user);
+		await page.locator('[name=password]').fill(password);
+		await page.locator('[name=enter]').click();
+		await page.goto(new URL(`zabbix.php?action=dashboard.view&dashboardid=${dashboardId}`, baseUrl).href);
+		await page.getByRole('button', {name: 'Edit dashboard'}).click();
+		const widget = page.locator('.dashboard-grid-widget').filter({hasText: 'Threshold colors'});
+		const edit = () => widget.getByRole('button', {name: 'Edit widget settings'}).click();
+		await page.evaluate(() => colorPalette.setThemeColors([]));
+		await edit();
+		const dialog = page.getByRole('dialog');
+		const table = dialog.locator('#thresholds-table');
+		const add = () => table.locator('.element-table-add').click();
+		const pickers = table.locator('z-color-picker');
+		const choose = async (index, color) => {
+			await pickers.nth(index).locator('.color-picker-box').click();
+			await page.locator(`.color-picker-dialog .color-picker-color[data-color="${color}"]`).click();
+			assert.equal(await pickers.nth(index).getAttribute('color'), color);
+		};
+		await add();
+		assert.match(await pickers.nth(0).getAttribute('color'), /^[0-9A-F]{6}$/);
+		await table.locator('[name="thresholds[0][threshold]"]').fill('10');
+		await choose(0, 'FF0000');
+		await add();
+		assert.match(await pickers.nth(1).getAttribute('color'), /^[0-9A-F]{6}$/);
+		await table.locator('[name="thresholds[1][threshold]"]').fill('20');
+		await choose(1, '00FF00');
+		await dialog.getByRole('button', {name: 'Apply'}).click();
+		await page.getByRole('button', {name: 'Save changes'}).click();
+		await page.getByRole('button', {name: 'Edit dashboard'}).waitFor();
+
+		await page.getByRole('button', {name: 'Edit dashboard'}).click();
+		await page.evaluate(() => colorPalette.setThemeColors(['ABCDEF']));
+		await edit();
+		assert.equal(await pickers.nth(0).getAttribute('color'), 'FF0000');
+		assert.equal(await pickers.nth(1).getAttribute('color'), '00FF00');
+		await add();
+		assert.match(await pickers.nth(2).getAttribute('color'), /^[0-9A-F]{6}$/);
+		assert.notEqual(await pickers.nth(2).getAttribute('color'), 'ABCDEF');
+		await table.locator('[name="thresholds[2][threshold]"]').fill('30');
+		await choose(2, '0040FF');
+		await dialog.getByRole('button', {name: 'Apply'}).click();
+		await page.getByRole('button', {name: 'Save changes'}).click();
+		await page.getByRole('button', {name: 'Edit dashboard'}).waitFor();
+		const saved = await api('dashboard.get', {dashboardids: [dashboardId], selectPages: 'extend'});
+		const fields = saved[0].pages[0].widgets[0].fields;
+		assert.deepEqual([0, 1, 2].map((index) =>
+			fields.find((field) => field.name === `thresholds.${index}.color`).value),
+		['FF0000', '00FF00', '0040FF']);
+		assert.deepEqual(errors, []);
+	}
+	finally {
+		if (browser) {
+			await browser.close();
+		}
+		await api('dashboard.delete', [dashboardId]);
+	}
+});
+
 test('Item grid can hide items without recent data before applying the limit', {
 	skip: !baseUrl || !token || !user || !password,
 	timeout: 180000
