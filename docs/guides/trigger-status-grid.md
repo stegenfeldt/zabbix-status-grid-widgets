@@ -56,6 +56,11 @@ filter the source: **Maximum indicators** applies before grouping and defaults
 to Zabbix's **Limit for search and filter results**. Narrow the source filters
 or raise the limit if the widget warns that results were truncated.
 
+Enable **Compact view** to combine indicators into one grid without group
+cards, headings or rollups. It works best with a single group. Grouping
+settings still control which indicators appear and whether triggers are
+repeated; group counts and card links are unavailable in this view.
+
 ## Use the grid
 
 Each indicator and group marker shows the highest matching active-problem

@@ -184,6 +184,65 @@ test('group rows fill available height and remain scrollable when content exceed
 	assert.ok(summaryBox.y >= lastAfterResize.y + lastAfterResize.height);
 });
 
+test('compact view combines visible indicators without group cards or rollups', async () => {
+	const selectedHosts = [
+		{...hosts[0], tags: [{tag: 'sim-dc', value: '1'}, {tag: 'sim-dc', value: '2'}]},
+		{...hosts[1], tags: [{tag: 'sim-dc', value: '2'}]},
+		{id: '3', name: 'missing', severity: null, tags: []}
+	];
+	const options = {tag_keys: 'sim-dc', duplicate_hosts: true, show_counts: true, open_problems: false};
+	await render(options, selectedHosts);
+	const groupedIds = await page.locator('.sg-indicator').evaluateAll((elements) =>
+		elements.map((element) => element.dataset.hostid));
+	assert.deepEqual(groupedIds, ['1', '1', '2']);
+
+	await page.evaluate(() => {
+		widget._lastResponse.settings.compact_view = true;
+		widget._render(widget._lastResponse);
+	});
+	assert.equal(await page.locator('.sg-group, .sg-group-heading, .sg-group-severity, .sg-count').count(), 0);
+	assert.equal(await page.locator('.sg-host-list').count(), 1);
+	assert.deepEqual(await page.locator('.sg-indicator').evaluateAll((elements) =>
+		elements.map((element) => element.dataset.hostid)), groupedIds);
+	assert.match(await page.locator('.sg-summary').innerText(), /Showing 3 of 3/);
+	assert.equal(await page.locator('.sg-legend').count(), 1);
+	await page.locator('.sg-indicator[data-hostid="1"]').first().click();
+	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['1'], _hostids: ['1']});
+	assert.equal(await page.locator('.sg-indicator[data-hostid="1"].sg-selected').count(), 2);
+
+	await page.evaluate(() => {
+		widget._lastResponse.settings.compact_view = false;
+		widget._render(widget._lastResponse);
+	});
+	assert.equal(await page.locator('.sg-group[data-level="0"]').count(), 2);
+	assert.equal(await page.locator('.sg-indicator[data-hostid="1"].sg-selected').count(), 2);
+});
+
+test('compact view preserves the display cap and virtualizes combined groups', async () => {
+	const selectedHosts = Array.from({length: 240}, (_, index) => ({
+		id: String(index + 1).padStart(3, '0'), name: `host ${String(index + 1).padStart(3, '0')}`,
+		severity: null, tags: [{tag: 'sim-dc', value: index < 120 ? 'a' : 'b'}]
+	}));
+	await page.locator('.widget-body').evaluate((el) => {
+		el.style.width = '220px';
+		el.style.height = '600px';
+	});
+	await render({tag_keys: 'sim-dc', compact_view: true, max_hosts: 240}, selectedHosts);
+	const list = page.locator('.sg-host-list-virtual');
+	await list.locator('.sg-indicator').first().waitFor();
+	assert.equal(await list.count(), 1);
+	assert.ok((await list.boundingBox()).height > 232);
+	await list.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+	await page.waitForFunction(() =>
+		[...document.querySelectorAll('.sg-indicator')].some((el) => el.dataset.hostid === '240')
+	);
+
+	await render({tag_keys: 'sim-dc', compact_view: true, max_hosts: 3}, selectedHosts);
+	assert.equal(await page.locator('.sg-indicator').count(), 3);
+	assert.match(await page.locator('.sg-summary').innerText(), /Showing 3 of 240/);
+	assert.equal(await page.locator('.sg-warning').count(), 1);
+});
+
 test('shows tag names only when enabled, including nested groups', async () => {
 	await render();
 	assert.equal(await page.locator('.sg-group[data-level="0"] > .sg-group-heading').first().innerText(), '1');

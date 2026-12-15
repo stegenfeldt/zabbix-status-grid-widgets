@@ -29,6 +29,91 @@ async function until(check, timeout = 90000) {
 	throw new Error('Timed out waiting for Zabbix fixture');
 }
 
+test('Compact view can be enabled and saved in all three grids', {
+	skip: !baseUrl || !token || !user || !password,
+	timeout: 120000
+}, async () => {
+	const hosts = await api('host.get', {
+		output: ['hostid'], filter: {host: ['sim-lab']}, selectHostGroups: ['groupid']
+	});
+	assert.equal(hosts.length, 1);
+	assert.ok(hosts[0].hostgroups.length);
+	const types = [
+		['Host', 'zabbix_status_grid'],
+		['Trigger', 'zabbix_trigger_status_grid'],
+		['Item', 'zabbix_item_status_grid']
+	];
+	const dashboard = await api('dashboard.create', {
+		name: `Temporary compact grid test ${Date.now()}`,
+		pages: [{widgets: types.map(([name, type], index) => ({
+			type, name, x: index * 24, y: 0, width: 24, height: 10,
+			fields: [
+				{type: 2, name: 'groupids.0', value: hosts[0].hostgroups[0].groupid},
+				{type: 1, name: 'tag_keys', value: ''},
+				{type: 0, name: 'max_hosts', value: 5},
+				{type: 0, name: 'show_legend', value: 0}
+			]
+		}))}]
+	});
+	let browser;
+	try {
+		browser = await chromium.launch({headless: true});
+		const page = await browser.newPage({viewport: {width: 1600, height: 1000}});
+		const responses = new Map();
+		const errors = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		page.on('response', (response) => {
+			if (/widget\.zabbix_(?:item_status|trigger_status|status)_grid\.view/.test(response.url())) {
+				response.json().then((data) => responses.set(data.name, data), (error) => errors.push(error.message));
+			}
+		});
+		await page.goto(baseUrl);
+		await page.locator('[name=name]').fill(user);
+		await page.locator('[name=password]').fill(password);
+		await page.locator('[name=enter]').click();
+		await page.goto(new URL(`zabbix.php?action=dashboard.view&dashboardid=${dashboard.dashboardids[0]}`, baseUrl).href);
+		await until(() => responses.size === types.length, 30000);
+		for (const [name] of types) {
+			assert.equal(responses.get(name).settings.compact_view, false);
+			assert.ok(responses.get(name).hosts.length, name);
+		}
+		await page.getByRole('button', {name: 'Edit dashboard'}).click();
+		for (const [name, type] of types) {
+			const widget = page.locator('.dashboard-grid-widget').filter({has: page.getByText(name, {exact: true})});
+			await widget.getByRole('button', {name: 'Edit widget settings'}).click();
+			const dialog = page.getByRole('dialog');
+			const checkbox = dialog.getByLabel('Compact view');
+			assert.equal(await checkbox.isChecked(), false);
+			assert.equal(await dialog.locator('[data-hintbox-contents*="Combines indicators into one grid"]').count(), 1);
+			await checkbox.check();
+			const updatedResponse = page.waitForResponse((response) =>
+				response.url().includes(`widget.${type}.view`));
+			await dialog.getByRole('button', {name: 'Apply'}).click();
+			const updated = await (await updatedResponse).json();
+			assert.equal(updated.name, name);
+			assert.equal(updated.settings.compact_view, true);
+			await widget.locator('.sg-indicator').first().waitFor();
+			assert.equal(await widget.locator('.sg-group-heading, .sg-group-severity').count(), 0);
+		}
+		await page.getByRole('button', {name: 'Save changes'}).click();
+		await page.getByRole('button', {name: 'Edit dashboard'}).waitFor();
+		await page.waitForLoadState('networkidle');
+		responses.clear();
+		await page.reload();
+		await until(() => responses.size === types.length, 30000);
+		for (const [name] of types) {
+			assert.equal(responses.get(name).settings.compact_view, true);
+		}
+		assert.deepEqual(errors, []);
+	}
+	finally {
+		if (browser) {
+			await browser.close();
+		}
+		await api('dashboard.delete', dashboard.dashboardids);
+	}
+});
+
 test('host patterns filter Item and Trigger grids before the source limit', {
 	skip: !baseUrl || !token || !user || !password,
 	timeout: 120000
