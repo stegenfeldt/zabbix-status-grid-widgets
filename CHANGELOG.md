@@ -10,14 +10,15 @@ Notable changes are recorded here. The format follows
 
 - An Item grid option to hide items without a recent value.
 - Compact view for displaying indicators without group cards or rollups.
+- Item grid sorting by item name or latest raw value, ascending or descending;
+  status-first remains the default.
+- Host selection and wildcard host-name filters in Trigger and Item grids.
 
 ### Fixed
 
 - Expand group cards to fill the available widget height.
-
-### Added
-
-- Host selection and wildcard host-name filters in Trigger and Item grids.
+- Item threshold color pickers initialize Zabbix's shared palette when the
+  widget settings open, rather than depending on a previously opened picker.
 
 ## 1.0.1 - 2026-12-11
 
