@@ -4,7 +4,7 @@
   "type": "widget",
   "name": "Host status grid",
   "namespace": "ZabbixStatusGrid",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "author": "stegenfeldt",
   "description": "Hierarchical host health grid grouped by host tags.",
   "url": "https://stegenfeldt.github.io/zabbix-status-grid-widgets/",
