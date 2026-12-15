@@ -21,6 +21,14 @@ problem, or the OK color when there are no matching problems.
    `sim-dc,sim-rack,role` with tags used by your hosts.
 5. Configure the remaining options, add the widget, and save the dashboard.
 
+The dialog has five expandable sections, open initially: **Data selection**
+for source hosts; **Status and colors** for problem filters, maintenance and
+OK color; **Grouping and sorting** for tag layers and grouping options;
+**Display** for layout and appearance; and **Interaction and limits** for
+click behavior, hover text and the source limit.
+
+![Host grid configuration sections using simulated tags](images/host-configuration.png)
+
 ## Filter and group
 
 **Problem tags** filter active problems, not the host list. A host without
@@ -40,7 +48,12 @@ values for a key use the first sorted value by default; enable **Show hosts
 in every matching tag value** to show them in each matching branch. Optional
 counts and tag names make group headings easier to interpret.
 
-**Maximum indicators**, under **Advanced configuration**, limits the source
+Enable **Compact view** to combine indicators into one grid without group
+cards, headings or rollups. It works best with a single group. Grouping
+settings still control which indicators appear and whether hosts are repeated;
+group counts and card links are unavailable in this view.
+
+**Maximum indicators**, under **Interaction and limits**, limits the source
 hosts before grouping. Grouping by tag is not a source filter: choose host
 groups or raise the limit if the widget warns that results were truncated.
 The default limit is Zabbix's **Limit for search and filter results**.
@@ -54,11 +67,19 @@ macros, user macros and macro functions, but not item macros.
 The severity legend and indicator labels use names configured in
 **Administration → General → Trigger displaying options**.
 
-Click an indicator to select its host and open filtered Problems; click a group
-card to open Problems for the hosts in that card. Disable **Open Problems when
-clicked** to select without navigating. Problems links require access to that
-page; very large cards can exceed the server's URL-length limit. The linked
-Problems page may include suppressed problems excluded from widget severity.
+Click an indicator to select its host and open host-filtered Problems.
+Group cards instead open approximate Problems filters using configured host
+groups and the full ancestor-tag path as **event tags**, without host-ID lists.
+This can omit problems or include results outside the displayed card; other
+source/grouping rules and limits are not applied. The footer explains the
+approximation. Missing-tag cards and incompatible problem-tag expressions
+have no link and explain why on focus or hover.
+
+Disable **Open Problems when clicked** to select without navigating.
+Problems links require access to that page and may include suppressed
+problems excluded from widget severity. See
+[Problems navigation](problems-navigation.md) for filter-combination rules,
+examples and limitations.
 
 The selected host is available as a dashboard data source for compatible
 widgets. Configure the receiving widget to use this grid as its host source.
@@ -69,10 +90,22 @@ again to receive a dashboard reference.
 ## Appearance and troubleshooting
 
 Use **Show legend**, **Show host counts** and **Show tag names in group
-headings** as needed. Advanced options control pattern overlays, square or
-circle shape, indicator size (4–128 pixels, default 24), OK color (default
-`#9CCC65`) and maximum columns (1–8, default 4). Columns adapt to available
-width.
+headings** as needed. **Display** controls pattern overlays, square or
+circle shape, indicator size (4–128 pixels, default 24) and maximum columns
+(1–8, default 4). Set the OK color (default `#9CCC65`) in **Status and
+colors**. Columns adapt to available width, and group cards expand to fill
+available height.
+
+Large indicator lists no longer reserve a fixed height when their rows need
+less space. Larger widgets still fill available height; scroll when content
+exceeds the available space.
+
+These grouped and compact examples use simulated hosts and are resized for
+illustration:
+
+![Grouped Host grid at a reduced widget height](images/host-grouped-height.png)
+
+![Compact Host grid at a reduced widget height](images/host-compact-height.png)
 
 If hosts are missing, check viewer permissions, host groups, grouping tags and
 the source limit. If a host appears OK unexpectedly, check the problem-tag

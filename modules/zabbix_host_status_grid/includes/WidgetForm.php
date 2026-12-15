@@ -51,6 +51,7 @@ class WidgetForm extends CWidgetForm {
 				(new CWidgetFieldCheckBox('duplicate_hosts', _('Show hosts in every matching tag value')))
 					->setDefault(0)
 			)
+			->addField((new CWidgetFieldCheckBox('compact_view', _('Compact view')))->setDefault(0))
 			->addField(
 				(new CWidgetFieldCheckBox('show_counts', _('Show host counts')))
 					->setDefault(0)

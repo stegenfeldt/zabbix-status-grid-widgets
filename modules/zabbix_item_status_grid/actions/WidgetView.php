@@ -24,6 +24,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 		$limit = max(1, min(999999, (int) ($fields['max_hosts']
 			?? CSettingsHelper::get(CSettingsHelper::SEARCH_LIMIT))));
 		$mode = (int) ($fields['mode'] ?? WidgetForm::MODE_PROBLEMS);
+		$sort_order = (int) ($fields['sort_order'] ?? WidgetForm::SORT_STATUS);
 		$click_action = (int) $fields['click_action'];
 		$group_keys = array_fill_keys(array_filter(
 			array_map('trim', explode(',', (string) ($fields['tag_keys'] ?? ''))),
@@ -33,6 +34,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			|| !empty($fields['include_inherited_tags'])) && $group_keys;
 		$thresholds = $this->parseThresholds($fields['thresholds'] ?? []);
 		$settings = [
+			'groupids' => array_values($fields['groupids'] ?? []),
 			'tag_keys' => (string) ($fields['tag_keys'] ?? ''),
 			'show_tag_names' => !empty($fields['show_tag_names']),
 			'problem_tags' => array_values($fields['problem_tags'] ?? []),
@@ -41,6 +43,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'problem_view_show' => TRIGGERS_OPTION_IN_PROBLEM,
 			'show_unspecified' => !empty($fields['show_unspecified']),
 			'duplicate_hosts' => !empty($fields['duplicate_hosts']),
+			'sort_order' => $sort_order,
+			'compact_view' => !empty($fields['compact_view']),
 			'show_counts' => !empty($fields['show_counts']),
 			'show_legend' => !array_key_exists('show_legend', $fields) || !empty($fields['show_legend']),
 			'click_action' => $click_action,
@@ -75,7 +79,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$params['groupids'] = getSubGroups($fields['groupids']);
 		}
 		$has_hosts = true;
-		if (!empty($fields['host_tags']) || $maintenance === StatusGridMaintenance::HIDE) {
+		if (!empty($fields['host_tags']) || !empty($fields['hosts'])
+				|| $maintenance === StatusGridMaintenance::HIDE) {
 			$host_params = [
 				'output' => ['hostid'],
 				'groupids' => $params['groupids'] ?? null,
@@ -83,7 +88,11 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'with_items' => true,
 				'evaltype' => (int) ($fields['host_tags_evaltype'] ?? TAG_EVAL_TYPE_AND_OR),
 				'tags' => ($fields['host_tags'] ?? []) ?: null,
-				'inheritedTags' => true
+				'inheritedTags' => true,
+				'search' => ['name' => in_array('*', $fields['hosts'] ?? [], true)
+					? null : (($fields['hosts'] ?? []) ?: null)],
+				'searchByAny' => true,
+				'searchWildcardsEnabled' => true
 			];
 			if ($maintenance === StatusGridMaintenance::HIDE) {
 				$host_params['filter'] = ['maintenance_status' => HOST_MAINTENANCE_STATUS_OFF];
@@ -99,10 +108,52 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$params['search'] = ['name_resolved' => $item_name];
 			$params['searchWildcardsEnabled'] = true;
 		}
-		$items = $has_hosts ? API::Item()->get($params) : [];
-		$source_truncated = count($items) > $limit;
-		if ($source_truncated) {
-			$items = array_slice($items, 0, $limit, true);
+		$history_period = timeUnitToSeconds(CSettingsHelper::get(CSettingsHelper::HISTORY_PERIOD));
+		$history = [];
+		if ($has_hosts && !empty($fields['hide_no_data'])) {
+			$candidate_params = $params;
+			$candidate_params['output'] = ['itemid', 'value_type'];
+			unset($candidate_params['selectHosts'], $candidate_params['selectTags'], $candidate_params['selectValueMap']);
+			$eligible = [];
+			$last_checked = null;
+			$fetch_limit = max(250, $limit + 1);
+			// Item.get has no offset; grow the sorted prefix without rechecking history.
+			do {
+				$candidate_params['limit'] = $fetch_limit;
+				$candidates = array_values(API::Item()->get($candidate_params));
+				$unchecked = array_values(array_filter($candidates, static fn($candidate) =>
+					$last_checked === null || bccomp($candidate['itemid'], $last_checked) > 0
+				));
+				foreach (array_chunk($unchecked, 250) as $batch) {
+					$last_checked = end($batch)['itemid'];
+					$batch_history = Manager::History()->getLastValues($batch, 1, $history_period);
+					foreach ($batch as $candidate) {
+						$id = $candidate['itemid'];
+						if (isset($batch_history[$id][0])) {
+							$eligible[] = $id;
+							$history[$id] = $batch_history[$id];
+							if (count($eligible) > $limit) {
+								break 2;
+							}
+						}
+					}
+				}
+				if (count($eligible) > $limit || count($candidates) < $fetch_limit || $fetch_limit >= PHP_INT_MAX / 2) {
+					break;
+				}
+				$fetch_limit *= 2;
+			} while (true);
+			$source_truncated = count($eligible) > $limit;
+			$params['itemids'] = array_slice($eligible, 0, $limit);
+			$items = $params['itemids'] ? API::Item()->get($params) : [];
+		}
+		else {
+			$items = $has_hosts ? API::Item()->get($params) : [];
+			$source_truncated = count($items) > $limit;
+			if ($source_truncated) {
+				$items = array_slice($items, 0, $limit, true);
+			}
+			$history = $items ? Manager::History()->getLastValues(array_values($items), 1, $history_period) : [];
 		}
 
 		$hosts = [];
@@ -163,8 +214,6 @@ class WidgetView extends CControllerDashboardWidgetView {
 			}
 		}
 
-		$history = $items ? Manager::History()->getLastValues(array_values($items), 1,
-			timeUnitToSeconds(CSettingsHelper::get(CSettingsHelper::HISTORY_PERIOD))) : [];
 		$hover = (string) ($fields['hover_text'] ?? '{HOST.NAME}: {ITEM.NAME}');
 		foreach ($items as &$item) {
 			$item['hover_text'] = $hover;
@@ -233,6 +282,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$result[] = [
 				'id' => $id,
 				'name' => ($item['hosts'][0]['name'] ?? '').': '.$item['name_resolved'],
+				'sort_name' => $item['name_resolved'],
 				'hover_text' => $item['hover_text'],
 				'is_numeric' => $numeric,
 				'hostids' => [(string) $item['hostid']],
@@ -248,6 +298,9 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'threshold_label' => $threshold_label,
 				'details' => $details
 			];
+			if (in_array($sort_order, [WidgetForm::SORT_VALUE_ASC, WidgetForm::SORT_VALUE_DESC], true)) {
+				$result[count($result) - 1]['sort_value'] = $sample === null ? null : (string) $sample['value'];
+			}
 		}
 		$this->setResponse(new CControllerResponseData([
 			'name' => $this->getInput('name', $this->widget->getName()),

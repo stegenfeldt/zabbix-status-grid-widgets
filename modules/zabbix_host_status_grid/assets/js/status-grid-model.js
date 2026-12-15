@@ -16,7 +16,82 @@
 			: Number(host.severity);
 	}
 
-	function sortHosts(hosts) {
+	function parseNumber(value) {
+		const match = /^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:e([+-]?\d+))?$/i.exec(value);
+		if (!match) {
+			return null;
+		}
+		const fraction = match[3] ?? match[4] ?? '';
+		const digits = ((match[2] ?? '') + fraction).replace(/^0+/, '');
+		if (!digits) {
+			return {sign: 0, digits: '', magnitude: 0n};
+		}
+		return {
+			sign: match[1] === '-' ? -1 : 1,
+			digits,
+			magnitude: BigInt(digits.length - fraction.length) + BigInt(match[5] ?? '0')
+		};
+	}
+
+	function compareNumbers(a, b) {
+		if (a.sign !== b.sign) {
+			return a.sign - b.sign;
+		}
+		if (a.sign === 0) {
+			return 0;
+		}
+		if (a.magnitude !== b.magnitude) {
+			return (a.magnitude < b.magnitude ? -1 : 1) * a.sign;
+		}
+		const length = Math.max(a.digits.length, b.digits.length);
+		const left = a.digits.padEnd(length, '0');
+		const right = b.digits.padEnd(length, '0');
+		return (left < right ? -1 : left > right ? 1 : 0) * a.sign;
+	}
+
+	function compareItemTies(a, b) {
+		const aid = String(a.id);
+		const bid = String(b.id);
+		return collator.compare(a.sort_name ?? a.name, b.sort_name ?? b.name)
+			|| collator.compare(a.name, b.name)
+			|| collator.compare(aid, bid)
+			|| (aid < bid ? -1 : aid > bid ? 1 : 0);
+	}
+
+	function sortHosts(hosts, sortOrder) {
+		if (sortOrder === 3 || sortOrder === 4) {
+			const direction = sortOrder === 3 ? 1 : -1;
+			const numbers = new Map(hosts.map((host) => [host, host.sort_value != null && host.is_numeric
+				? parseNumber(String(host.sort_value)) : null]));
+			return hosts.sort((a, b) => {
+				const missingA = a.sort_value == null;
+				const missingB = b.sort_value == null;
+				if (missingA !== missingB) {
+					return missingA ? 1 : -1;
+				}
+				const numberA = numbers.get(a);
+				const numberB = numbers.get(b);
+				if (!missingA) {
+					if (Boolean(numberA) !== Boolean(numberB)) {
+						return numberA ? -1 : 1;
+					}
+					const comparison = numberA
+						? compareNumbers(numberA, numberB)
+						: collator.compare(String(a.sort_value), String(b.sort_value));
+					if (comparison) {
+						return direction * comparison;
+					}
+				}
+				return compareItemTies(a, b);
+			});
+		}
+		if (sortOrder === 1 || sortOrder === 2) {
+			const direction = sortOrder === 1 ? 1 : -1;
+			return hosts.sort((a, b) => direction * (
+				collator.compare(a.sort_name ?? a.name, b.sort_name ?? b.name)
+				|| collator.compare(a.name, b.name)
+			) || collator.compare(String(a.id), String(b.id)));
+		}
 		return hosts.sort((a, b) => severityRank(b) - severityRank(a) || collator.compare(a.name, b.name));
 	}
 
@@ -77,7 +152,7 @@
 		}
 
 		const sortTree = (node) => {
-			sortHosts(node.hosts);
+			sortHosts(node.hosts, options.sortOrder);
 			node.children = node.children
 				.map(sortTree)
 				.filter((child) => child.hosts.length > 0 || child.children.length > 0)
@@ -144,13 +219,48 @@
 		return ids;
 	}
 
+	function groupProblemFilter(path, problemTags = [], evaltype = 0) {
+		if (!path.length || path.some(({value}) => value === '' || value === '(Unspecified)')) {
+			return {reason: 'unspecified'};
+		}
+		const groupTags = path.map(({tag, value}) => ({tag, value, operator: 1}));
+		let tags = problemTags.map(({tag = '', value = '', operator = 0}) => ({
+			tag, value, operator: Number(operator)
+		})).filter(({tag, value}) => tag !== '' || value !== '');
+		const implies = (group, filter) => group.tag === filter.tag
+			&& (filter.operator === 4 || (filter.operator === 0 && filter.value === '')
+				|| (filter.operator === 1 && group.value === filter.value));
+
+		if (Number(evaltype) === 2 && new Set(tags.map(({tag}) => tag)).size > 1) {
+			if (!groupTags.some((group) => tags.some((filter) => implies(group, filter)))) {
+				return {reason: 'logic'};
+			}
+			tags = [];
+		}
+		else if (![0, 2].includes(Number(evaltype))) {
+			return {reason: 'logic'};
+		}
+
+		for (const group of groupTags) {
+			const sameName = tags.filter(({tag}) => tag === group.tag);
+			// Native And/Or ORs same-name predicates; appending an equality can widen that clause.
+			if (sameName.length && !sameName.some((filter) => implies(group, filter))) {
+				return {reason: 'overlap'};
+			}
+			tags = tags.filter(({tag}) => tag !== group.tag);
+		}
+
+		return {tags: [...tags, ...groupTags], evaltype: 0};
+	}
+
 	const model = {
 		normalizeTagKeys,
 		buildTree,
 		countIndicators,
 		highestSeverity,
 		limitTree,
-		countUniqueHosts
+		countUniqueHosts,
+		groupProblemFilter
 	};
 
 	if (typeof module !== 'undefined' && module.exports) {

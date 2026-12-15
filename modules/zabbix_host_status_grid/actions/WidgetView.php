@@ -23,6 +23,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 		$include_suppressed = !empty($fields['include_suppressed']);
 
 		$settings = [
+			'groupids' => array_values($fields['groupids'] ?? []),
 			'tag_keys' => (string) ($fields['tag_keys'] ?? 'sim-dc,sim-rack,role'),
 			'show_tag_names' => !empty($fields['show_tag_names']),
 			'problem_tags' => array_values($fields['problem_tags'] ?? []),
@@ -31,6 +32,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'problem_view_show' => TRIGGERS_OPTION_IN_PROBLEM,
 			'show_unspecified' => !empty($fields['show_unspecified']),
 			'duplicate_hosts' => !empty($fields['duplicate_hosts']),
+			'compact_view' => !empty($fields['compact_view']),
 			'show_counts' => !empty($fields['show_counts']),
 			'show_legend' => !array_key_exists('show_legend', $fields) || !empty($fields['show_legend']),
 			'open_problems' => !array_key_exists('open_problems', $fields) || !empty($fields['open_problems']),

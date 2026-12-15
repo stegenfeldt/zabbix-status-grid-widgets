@@ -27,6 +27,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 		$limit = max(1, min(999999, (int) ($fields['max_hosts']
 			?? CSettingsHelper::get(CSettingsHelper::SEARCH_LIMIT))));
 		$settings = [
+			'groupids' => array_values($fields['groupids'] ?? []),
 			'tag_keys' => (string) ($fields['tag_keys'] ?? ''),
 			'show_tag_names' => !empty($fields['show_tag_names']),
 			'problem_tags' => array_values($fields['problem_tags'] ?? []),
@@ -35,6 +36,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'problem_view_show' => TRIGGERS_OPTION_IN_PROBLEM,
 			'show_unspecified' => !empty($fields['show_unspecified']),
 			'duplicate_hosts' => !empty($fields['duplicate_hosts']),
+			'compact_view' => !empty($fields['compact_view']),
 			'show_counts' => !empty($fields['show_counts']),
 			'show_legend' => !array_key_exists('show_legend', $fields) || !empty($fields['show_legend']),
 			'open_problems' => !array_key_exists('open_problems', $fields) || !empty($fields['open_problems']),
@@ -63,15 +65,19 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$params['groupids'] = getSubGroups($fields['groupids']);
 		}
 		$has_matching_hosts = true;
-		if (!empty($fields['host_tags'])) {
+		if (!empty($fields['host_tags']) || !empty($fields['hosts'])) {
 			$matching_hosts = API::Host()->get([
 				'output' => ['hostid'],
 				'groupids' => $params['groupids'] ?? null,
 				'monitored_hosts' => true,
 				'with_monitored_triggers' => true,
 				'evaltype' => (int) ($fields['host_tags_evaltype'] ?? TAG_EVAL_TYPE_AND_OR),
-				'tags' => $fields['host_tags'],
-				'inheritedTags' => true
+				'tags' => ($fields['host_tags'] ?? []) ?: null,
+				'inheritedTags' => true,
+				'search' => ['name' => in_array('*', $fields['hosts'] ?? [], true)
+					? null : (($fields['hosts'] ?? []) ?: null)],
+				'searchByAny' => true,
+				'searchWildcardsEnabled' => true
 			]);
 			$has_matching_hosts = (bool) $matching_hosts;
 			if ($has_matching_hosts) {
@@ -89,7 +95,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 
 		if ($has_matching_hosts && $maintenance === StatusGridMaintenance::HIDE) {
 			if (isset($params['groupids']) || isset($params['hostids'])) {
-				// Group/tag matching and a non-maintenance host may refer to different hosts.
+				// A matching host and a non-maintenance host may be different hosts.
 				$candidate_params = $params;
 				$candidate_params['output'] = ['triggerid'];
 				unset($candidate_params['limit'], $candidate_params['selectTags'], $candidate_params['selectHosts'],

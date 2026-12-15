@@ -53,7 +53,8 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 		const model = ZabbixStatusGridModel;
 		const tree = model.buildTree(hosts, settings.tag_keys ?? '', {
 			showUnspecified: settings.show_unspecified,
-			duplicateHosts: settings.duplicate_hosts
+			duplicateHosts: settings.duplicate_hosts,
+			sortOrder: settings.sort_order
 		});
 		const limited = model.limitTree(tree, settings.max_hosts ?? 2000);
 		const visibleHosts = model.countUniqueHosts(limited.tree);
@@ -92,7 +93,24 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 			if (settings.show_legend !== false) {
 				content.appendChild(this._renderLegend(settings));
 			}
-			content.appendChild(this._renderNode(limited.tree, settings, true));
+			if (settings.compact_view) {
+				const indicators = [];
+				const collect = (node) => {
+					for (const host of node.hosts) {
+						indicators.push(host);
+					}
+					for (const child of node.children) {
+						collect(child);
+					}
+				};
+				collect(limited.tree);
+				const list = this._renderHostList(indicators, settings);
+				list.classList.add('sg-compact-list');
+				content.appendChild(list);
+			}
+			else {
+				content.appendChild(this._renderNode(limited.tree, settings, true));
+			}
 
 			if (limited.truncated) {
 				const warning = document.createElement('div');
@@ -107,6 +125,15 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 		summary.textContent = t('Showing %1$s of %2$s indicators.')
 			.replace('%1$s', String(limited.displayed))
 			.replace('%2$s', String(limited.total));
+		if (!settings.compact_view && limited.tree.children.length && this._canOpenGroupProblems(settings)) {
+			const notice = document.createElement('span');
+			notice.className = 'sg-navigation-notice';
+			notice.setAttribute('role', 'note');
+			notice.tabIndex = 0;
+			notice.textContent = t('Group links approximate event-tag matches.');
+			notice.title = t('Group links use event tags, not displayed indicators. Other source filters, grouping rules and limits are not applied. Unavailable links explain why on focus or hover.');
+			summary.append(document.createTextNode(' '), notice);
+		}
 		content.appendChild(summary);
 
 		root.replaceChildren(content);
@@ -146,7 +173,8 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 		return legend;
 	}
 
-	_renderNode(node, settings, isRoot = false) {
+	_renderNode(node, settings, isRoot = false, ancestors = []) {
+		const path = isRoot ? ancestors : [...ancestors, {tag: node.key, value: node.label}];
 		const section = document.createElement('section');
 		section.className = isRoot ? 'sg-group sg-root-group' : 'sg-group';
 		if (!isRoot) {
@@ -174,13 +202,21 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 			}
 			heading.appendChild(status);
 
-			const url = isRoot ? null : this._navigationUrl([...ZabbixStatusGridModel.countUniqueHosts(node)], settings);
+			const {url = null, reason} = isRoot ? {} : this._groupNavigation(node, settings, path);
 			const canNavigate = url !== null;
 			const labelElement = document.createElement(canNavigate ? 'a' : 'span');
 			labelElement.className = 'sg-group-label';
 			labelElement.textContent = !isRoot && settings.show_tag_names
 				? `${node.key}: ${label}`
 				: label;
+			if (reason) {
+				labelElement.title = reason;
+				if (!canNavigate) {
+					labelElement.setAttribute('role', 'link');
+					labelElement.setAttribute('aria-disabled', 'true');
+					labelElement.tabIndex = 0;
+				}
+			}
 			if (canNavigate) {
 				labelElement.classList.add('sg-group-link');
 				labelElement.href = url;
@@ -205,11 +241,12 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 		}
 
 		if (heading.childElementCount > 0) {
+			section.classList.add('sg-group-has-heading');
 			section.appendChild(heading);
 		}
 
 		for (const child of node.children) {
-			section.appendChild(this._renderNode(child, settings));
+			section.appendChild(this._renderNode(child, settings, false, path));
 		}
 
 		if (node.hosts.length > 0) {
@@ -283,6 +320,15 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 		const gap = 4;
 		const columns = Math.max(1, Math.floor((list.clientWidth + gap) / (size + gap)));
 		const rowHeight = size + gap;
+		list.style.setProperty('--sg-virtual-height', `${Math.ceil(hosts.length / columns) * rowHeight - gap}px`);
+		if (!list.classList.contains('sg-compact-list')) {
+			// The initial height bounds the grid's intrinsic size; then fill its allocated row.
+			const group = list.parentElement;
+			const groupStyle = getComputedStyle(group);
+			const availableHeight = group.getBoundingClientRect().bottom - list.getBoundingClientRect().top
+				- parseFloat(groupStyle.paddingBottom) - parseFloat(groupStyle.borderBottomWidth);
+			list.style.height = `${Math.max(0, availableHeight)}px`;
+		}
 		const visibleRows = Math.ceil(list.clientHeight / rowHeight) + 2;
 		const firstRow = Math.max(0, Math.floor(list.scrollTop / rowHeight));
 		const start = firstRow * columns;
@@ -452,6 +498,37 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 		window.removeEventListener('resize', dismiss);
 		document.removeEventListener('keydown', dismissOnEscape);
 		this._indicatorPreview = null;
+	}
+
+	_canOpenGroupProblems(settings) {
+		return settings.can_open_problems && settings.open_problems !== false;
+	}
+
+	_groupNavigation(node, settings, path) {
+		if (!this._canOpenGroupProblems(settings)) {
+			return {};
+		}
+		const filter = ZabbixStatusGridModel.groupProblemFilter(
+			path, settings.problem_tags ?? [], settings.problem_tags_evaltype ?? 0
+		);
+		if (filter.reason) {
+			return {reason: {
+				unspecified: t('No group link: an Unspecified grouping cannot be represented unambiguously by an event tag.'),
+				logic: t('No group link: the configured problem-tag Or expression cannot be combined with all group tags.'),
+				overlap: t('No group link: problem tags and group tags with the same name cannot safely be combined.')
+			}[filter.reason]};
+		}
+		const url = new URL(this._problemsUrl([], {
+			...settings, problem_tags: filter.tags, problem_tags_evaltype: filter.evaltype
+		}));
+		for (const groupid of settings.groupids ?? []) {
+			url.searchParams.append('groupids[]', groupid);
+		}
+		if (url.toString().length > 4096) {
+			return {reason: t('No group link: the encoded filter URL exceeds 4096 characters.')};
+		}
+		return {url: url.toString(),
+			reason: t('Approximate Problems filter using event tags and configured host groups, not displayed entity IDs. Other source filters, grouping rules and limits are not applied.')};
 	}
 
 	_navigationUrl(hostids, settings) {
