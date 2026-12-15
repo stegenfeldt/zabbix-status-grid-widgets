@@ -79,6 +79,17 @@ circle shape, indicator size (4–128 pixels, default 24), OK color (default
 `#9CCC65`) and maximum columns (1–8, default 4). Columns adapt to available
 width, and group cards expand to fill available height.
 
+Large indicator lists no longer reserve a fixed height when their rows need
+less space. Larger widgets still fill available height; scroll when content
+exceeds the available space.
+
+These grouped and compact examples use simulated hosts and are resized for
+illustration:
+
+![Grouped Host grid at a reduced widget height](images/host-grouped-height.png)
+
+![Compact Host grid at a reduced widget height](images/host-compact-height.png)
+
 If hosts are missing, check viewer permissions, host groups, grouping tags and
 the source limit. If a host appears OK unexpectedly, check the problem-tag
 filter. The widget refreshes at the dashboard's configured interval, normally

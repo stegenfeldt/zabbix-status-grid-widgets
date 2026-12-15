@@ -184,6 +184,56 @@ test('group rows fill available height and remain scrollable when content exceed
 	assert.ok(summaryBox.y >= lastAfterResize.y + lastAfterResize.height);
 });
 
+test('virtualized lists use their content height and recalculate after resizing', async () => {
+	const selectedHosts = Array.from({length: 90}, (_, index) => ({
+		id: String(index + 1), name: `host ${index + 1}`, severity: null,
+		tags: [{tag: 'sim-dc', value: '1'}]
+	}));
+	await page.locator('.widget-body').evaluate((el) => {
+		el.style.width = '1000px';
+		el.style.height = '180px';
+		el.style.overflowY = 'auto';
+	});
+
+	for (const compact of [false, true]) {
+		await render({tag_keys: 'sim-dc', compact_view: compact, show_legend: false, size: 18}, selectedHosts);
+		const list = page.locator('.sg-host-list-virtual');
+		await page.waitForFunction(() => document.querySelector('.sg-host-list-virtual')
+			?.style.getPropertyValue('--sg-virtual-height'));
+		const wide = await list.evaluate((el) => ({
+			height: el.getBoundingClientRect().height,
+			naturalHeight: parseFloat(el.style.getPropertyValue('--sg-virtual-height')),
+			body: document.querySelector('.widget-body').clientHeight,
+			scroll: document.querySelector('.widget-body').scrollHeight
+		}));
+		assert.ok(wide.naturalHeight < 100);
+		assert.ok(wide.height < 160);
+		assert.ok(wide.scroll <= wide.body + 1, JSON.stringify({compact, wide}));
+		assert.equal(await list.locator('.sg-indicator').count(), 90);
+
+		await page.locator('.widget-body').evaluate((el) => { el.style.width = '150px'; });
+		await page.evaluate(() => widget.onResize());
+		await page.waitForFunction(() => parseFloat(document.querySelector('.sg-host-list-virtual')
+			?.style.getPropertyValue('--sg-virtual-height')) > 232);
+		assert.equal(await list.evaluate((el) => el.clientHeight), 232);
+		await list.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+		await page.waitForFunction(() =>
+			document.querySelector('.sg-host-list-virtual [data-hostid="90"]') !== null);
+		await page.locator('.widget-body').evaluate((el) => { el.style.width = '1000px'; });
+	}
+
+	await page.locator('.widget-body').evaluate((el) => { el.style.height = '600px'; });
+	await render({tag_keys: 'sim-dc', compact_view: true, show_legend: false, size: 18}, selectedHosts);
+	await page.waitForFunction(() => document.querySelector('.sg-host-list-virtual')
+		?.style.getPropertyValue('--sg-virtual-height'));
+	const tall = await page.locator('.sg-host-list-virtual').evaluate((el) => ({
+		height: el.clientHeight,
+		naturalHeight: parseFloat(el.style.getPropertyValue('--sg-virtual-height'))
+	}));
+	assert.ok(tall.height > 450);
+	assert.ok(tall.naturalHeight < 100);
+});
+
 test('compact view combines visible indicators without group cards or rollups', async () => {
 	const selectedHosts = [
 		{...hosts[0], tags: [{tag: 'sim-dc', value: '1'}, {tag: 'sim-dc', value: '2'}]},

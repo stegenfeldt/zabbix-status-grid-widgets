@@ -138,6 +138,10 @@ Show counts, tag names and the legend as needed. Advanced options control
 Columns adapt to available width, and group cards expand to fill available
 height.
 
+Large indicator lists no longer reserve a fixed height when their rows need
+less space. Larger widgets still fill available height; scroll when content
+exceeds the available space.
+
 If items are missing, check viewer permissions, source filters, grouping tags
 and the indicator limit. For unexpected Unknown status, check item support,
 recent history and, in threshold mode, numeric value type. For unexpected OK

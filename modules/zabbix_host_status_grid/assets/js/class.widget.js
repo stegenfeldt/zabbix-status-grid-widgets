@@ -302,6 +302,7 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 		const gap = 4;
 		const columns = Math.max(1, Math.floor((list.clientWidth + gap) / (size + gap)));
 		const rowHeight = size + gap;
+		list.style.setProperty('--sg-virtual-height', `${Math.ceil(hosts.length / columns) * rowHeight - gap}px`);
 		const visibleRows = Math.ceil(list.clientHeight / rowHeight) + 2;
 		const firstRow = Math.max(0, Math.floor(list.scrollTop / rowHeight));
 		const start = firstRow * columns;

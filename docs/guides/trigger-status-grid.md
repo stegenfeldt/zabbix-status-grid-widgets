@@ -91,6 +91,10 @@ default 24), OK color (default `#9CCC65`) and maximum columns (1–8, default
 4). Columns adapt to available width, and group cards expand to fill available
 height.
 
+Large indicator lists no longer reserve a fixed height when their rows need
+less space. Larger widgets still fill available height; scroll when content
+exceeds the available space.
+
 If triggers are missing, check viewer permissions, source filters, grouping
 tags and the indicator limit. If a trigger appears OK unexpectedly, check
 the problem-tag filter.
