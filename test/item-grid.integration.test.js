@@ -29,6 +29,155 @@ async function until(check, timeout = 90000) {
 	throw new Error('Timed out waiting for Zabbix fixture');
 }
 
+test('Item grid can hide items without recent data before applying the limit', {
+	skip: !baseUrl || !token || !user || !password,
+	timeout: 180000
+}, async () => {
+	const suffix = `${Date.now()}${Math.floor(Math.random() * 100000)}`;
+	const prefix = `Grid no data ${suffix}`;
+	const batchPrefix = `Grid batching ${suffix}`;
+	const hostname = `grid-no-data-${suffix}`;
+	const created = {};
+	let browser;
+	try {
+		created.group = (await api('hostgroup.create', {name: prefix})).groupids[0];
+		if (process.env.ZABBIX_GRID_TEST_USERGROUPID) {
+			await api('usergroup.update', {
+				usrgrpid: process.env.ZABBIX_GRID_TEST_USERGROUPID,
+				hostgroup_rights: [{id: created.group, permission: 2}]
+			});
+		}
+		created.host = (await api('host.create', {
+			host: hostname, groups: [{groupid: created.group}]
+		})).hostids[0];
+		const names = ['missing problem', 'missing', 'old', 'zero', 'text', 'value'];
+		created.items = (await api('item.create', names.map((name) => ({
+			hostid: created.host, name: `${prefix} ${name}`, key_: `grid.no.data.${suffix}.${name.replace(' ', '.')}`,
+			type: 2, value_type: name === 'text' ? 4 : 3
+		})))).itemids;
+		created.batchItems = (await api('item.create', Array.from({length: 253}, (_, index) => ({
+			hostid: created.host, name: `${batchPrefix} ${index}`, key_: `grid.no.data.batch.${suffix}.${index}`,
+			type: 2, value_type: 3
+		})))).itemids;
+		created.trigger = (await api('trigger.create', {
+			description: `${prefix} problem`,
+			expression: `last(/${hostname}/grid.no.data.${suffix}.value)>0 or `
+				+ `count(/${hostname}/grid.no.data.${suffix}.missing.problem,1h)>0`,
+			priority: 4
+		})).triggerids[0];
+		const historyPeriod = (await api('settings.get', {output: ['history_period']})).history_period;
+		const periodMatch = /^(\d+)([smhdwy]?)$/.exec(historyPeriod);
+		assert.ok(periodMatch, `Unexpected history period ${historyPeriod}`);
+		const periodSeconds = Number(periodMatch[1]) * ({'': 1, s: 1, m: 60, h: 3600, d: 86400,
+			w: 604800, y: 31536000})[periodMatch[2]];
+		const values = [
+			{itemid: created.items[2], value: '1', clock: Math.floor(Date.now() / 1000) - periodSeconds - 60},
+			{itemid: created.items[3], value: '0'},
+			{itemid: created.items[4], value: 'hello'},
+			{itemid: created.items[5], value: '5'},
+			{itemid: created.batchItems[251], value: '1'},
+			{itemid: created.batchItems[252], value: '2'}
+		];
+		for (const value of values) {
+			await until(async () => !(await api('history.push', [value])).data[0].error);
+		}
+		await until(async () => (await api('problem.get', {
+			output: ['eventid'], objectids: [created.trigger]
+		})).length > 0);
+
+		const cases = [
+			['Default', []],
+			['Hidden', [{type: 0, name: 'hide_no_data', value: 1}]],
+			['Thresholds', [{type: 0, name: 'hide_no_data', value: 1}, {type: 0, name: 'mode', value: 1}]],
+			['Limit', [{type: 0, name: 'hide_no_data', value: 1}, {type: 0, name: 'max_hosts', value: 2}]],
+			['Exact limit', [{type: 0, name: 'hide_no_data', value: 1}, {type: 0, name: 'max_hosts', value: 3}]],
+			['No matches', [{type: 0, name: 'hide_no_data', value: 1},
+				{type: 1, name: 'item_name', value: `${prefix} missing*`}]],
+			['Batch boundary', [{type: 0, name: 'hide_no_data', value: 1}, {type: 0, name: 'max_hosts', value: 1},
+				{type: 1, name: 'item_name', value: `${batchPrefix} *`}]]
+		];
+		const dashboard = await api('dashboard.create', {
+			name: `Temporary ${prefix}`,
+			...(process.env.ZABBIX_GRID_TEST_USERID
+				? {users: [{userid: process.env.ZABBIX_GRID_TEST_USERID, permission: 3}]} : {}),
+			pages: [{widgets: cases.map(([name, fields], index) => ({
+				type: 'zabbix_item_status_grid', name, x: (index % 3) * 24,
+				y: Math.floor(index / 3) * 8, width: 24, height: 8,
+				fields: [
+					{type: 2, name: 'groupids.0', value: created.group},
+					...(!fields.some((field) => field.name === 'item_name')
+						? [{type: 1, name: 'item_name', value: `${prefix} *`}] : []),
+					...fields
+				]
+			}))}]
+		});
+		created.dashboard = dashboard.dashboardids[0];
+		browser = await chromium.launch({headless: true});
+		const page = await browser.newPage({viewport: {width: 1600, height: 1000}});
+		const responses = new Map();
+		const errors = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		page.on('response', (response) => {
+			if (response.url().includes('widget.zabbix_item_status_grid.view')) {
+				response.json().then((data) => responses.set(data.name, data), (error) => errors.push(error.message));
+			}
+		});
+		await page.goto(baseUrl);
+		await page.locator('[name=name]').fill(user);
+		await page.locator('[name=password]').fill(password);
+		await page.locator('[name=enter]').click();
+		await page.goto(new URL(`zabbix.php?action=dashboard.view&dashboardid=${created.dashboard}`, baseUrl).href);
+		await until(() => responses.size === cases.length, 30000);
+		const ids = (name) => responses.get(name).hosts.map((item) => item.id);
+		assert.deepEqual(ids('Default'), created.items);
+		assert.equal(responses.get('Default').hosts[0].status, 'problem');
+		assert.deepEqual(ids('Hidden'), created.items.slice(3));
+		assert.deepEqual(ids('Thresholds'), created.items.slice(3));
+		assert.equal(responses.get('Thresholds').hosts[1].status, 'unknown');
+		assert.deepEqual(ids('Limit'), created.items.slice(3, 5));
+		assert.equal(responses.get('Limit').source_truncated, true);
+		assert.deepEqual(ids('Exact limit'), created.items.slice(3));
+		assert.equal(responses.get('Exact limit').source_truncated, false);
+		assert.deepEqual(ids('No matches'), []);
+		assert.equal(responses.get('No matches').source_truncated, false);
+		assert.deepEqual(ids('Batch boundary'), [created.batchItems[251]]);
+		assert.equal(responses.get('Batch boundary').source_truncated, true);
+		assert.deepEqual(errors, []);
+
+		await page.getByRole('button', {name: 'Edit dashboard'}).click();
+		const widget = page.locator('.dashboard-grid-widget').filter({has: page.getByText('Default', {exact: true})});
+		await widget.getByRole('button', {name: 'Edit widget settings'}).click();
+		const dialog = page.getByRole('dialog');
+		const checkbox = dialog.getByLabel('Hide items without recent data');
+		assert.equal(await checkbox.isChecked(), false);
+		assert.equal(await dialog.locator('[data-hintbox-contents*="even if they have related problems"]').count(), 1);
+		await checkbox.check();
+		const update = page.waitForResponse((response) =>
+			response.url().includes('widget.zabbix_item_status_grid.view'));
+		await dialog.getByRole('button', {name: 'Apply'}).click();
+		assert.deepEqual((await (await update).json()).hosts.map((item) => item.id), created.items.slice(3));
+		await page.getByRole('button', {name: 'Save changes'}).click();
+		await page.getByRole('button', {name: 'Edit dashboard'}).waitFor();
+		const saved = await api('dashboard.get', {dashboardids: [created.dashboard], selectPages: 'extend'});
+		const fields = saved[0].pages[0].widgets.find((entry) => entry.name === 'Default').fields;
+		assert.equal(fields.find((field) => field.name === 'hide_no_data').value, '1');
+	}
+	finally {
+		if (browser) {
+			await browser.close();
+		}
+		if (created.dashboard) {
+			await api('dashboard.delete', [created.dashboard]);
+		}
+		if (created.host) {
+			await api('host.delete', [created.host]);
+		}
+		if (created.group) {
+			await api('hostgroup.delete', [created.group]);
+		}
+	}
+});
+
 test('Compact view can be enabled and saved in all three grids', {
 	skip: !baseUrl || !token || !user || !password,
 	timeout: 120000

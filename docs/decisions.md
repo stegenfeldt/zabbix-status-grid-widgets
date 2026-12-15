@@ -22,3 +22,6 @@
   follow Zabbix's all-host maintenance rule; dimmed indicators count but do
   not affect group status. Maintenance suppression takes precedence over
   manual suppression when both apply.
+- 2026-12-15: Where feasible, create a separate demo dashboard for each
+  issue's changed setting or behavior, for verification and later screenshots.
+  — copilot

@@ -47,6 +47,7 @@ class WidgetForm extends CWidgetForm {
 				TAG_EVAL_TYPE_AND_OR => _('And/Or'), TAG_EVAL_TYPE_OR => _('Or')
 			]))->setDefault(TAG_EVAL_TYPE_AND_OR))
 			->addField(new CWidgetFieldTags('item_tags'))
+			->addField((new CWidgetFieldCheckBox('hide_no_data', _('Hide items without recent data')))->setDefault(0))
 			->addField(new CWidgetFieldTextBox('tag_keys', _('Item tag keys (in layer order)')))
 			->addField((new CWidgetFieldCheckBox('include_inherited_tags',
 				_('Include host and template tags in grouping')))->setDefault(1))

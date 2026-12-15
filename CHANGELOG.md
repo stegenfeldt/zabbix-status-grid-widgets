@@ -8,6 +8,7 @@ Notable changes are recorded here. The format follows
 
 ### Added
 
+- An Item grid option to hide items without a recent value.
 - Compact view for displaying indicators without group cards or rollups.
 
 ### Fixed
