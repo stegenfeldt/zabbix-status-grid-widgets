@@ -50,4 +50,6 @@ $groupids_field = new CWidgetFieldMultiSelectGroupView($data['fields']['groupids
 			->addField(new CWidgetFieldIntegerBoxView($data['fields']['max_hosts']))
 			->addField(new CWidgetFieldIntegerBoxView($data['fields']['max_columns']))
 	)
+	->addJavaScript('colorPalette.setThemeColors('.
+		json_encode(\Widgets\Item\Widget::DEFAULT_COLOR_PALETTE, JSON_THROW_ON_ERROR).');')
 	->show();
