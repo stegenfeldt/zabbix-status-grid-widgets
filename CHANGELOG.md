@@ -6,6 +6,10 @@ Notable changes are recorded here. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- Expand group cards to fill the available widget height.
+
 ### Added
 
 - Host selection and wildcard host-name filters in Trigger and Item grids.

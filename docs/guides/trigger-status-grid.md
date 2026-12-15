@@ -83,7 +83,8 @@ selected.
 Show counts, tag names and the legend as needed. Under **Advanced
 configuration**, adjust pattern overlays, shape, indicator size (4–128 pixels,
 default 24), OK color (default `#9CCC65`) and maximum columns (1–8, default
-4). Columns adapt to available width.
+4). Columns adapt to available width, and group cards expand to fill available
+height.
 
 If triggers are missing, check viewer permissions, source filters, grouping
 tags and the indicator limit. If a trigger appears OK unexpectedly, check
