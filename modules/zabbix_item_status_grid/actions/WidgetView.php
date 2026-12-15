@@ -34,6 +34,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			|| !empty($fields['include_inherited_tags'])) && $group_keys;
 		$thresholds = $this->parseThresholds($fields['thresholds'] ?? []);
 		$settings = [
+			'groupids' => array_values($fields['groupids'] ?? []),
 			'tag_keys' => (string) ($fields['tag_keys'] ?? ''),
 			'show_tag_names' => !empty($fields['show_tag_names']),
 			'problem_tags' => array_values($fields['problem_tags'] ?? []),

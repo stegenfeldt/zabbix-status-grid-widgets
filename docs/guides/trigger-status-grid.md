@@ -78,14 +78,19 @@ preview. The severity legend and indicator labels use names configured in
 item and user macros and macro functions supported in trigger descriptions.
 Macro functions around `{TRIGGER.NAME}` are not supported.
 
-Click an indicator or card to open Problems filtered to the displayed triggers
-and configured problem tags. Disable **Open Problems when clicked** to select
-without navigating. Problems links require access to that page; large cards can
-exceed the server's URL-length limit. The linked Problems page may include
-suppressed problems excluded from widget severity.
+Click an indicator to open Problems for that trigger and configured problem
+tags. Group cards instead use configured host groups and ancestor grouping
+tags as native **event-tag** filters, without trigger-ID lists. This is a
+best-effort approximation, not the displayed trigger set: inherited/current
+entity tags can differ from event tags, and other source filters and limits
+are not applied. The footer explains the difference; unavailable headings
+explain why on focus or hover.
 
-See [Problems navigation compatibility](problems-navigation.md) for limits
-of native Problems filters and large tag-group card links.
+Disable **Open Problems when clicked** to select without navigating.
+Problems links require access to that page and may include suppressed
+problems excluded from widget severity. See
+[Problems navigation](problems-navigation.md) for filter-combination rules
+and limitations.
 
 Selection publishes the first associated host and all associated hosts to
 compatible dashboard widgets. Configure the receiving widget to use this grid

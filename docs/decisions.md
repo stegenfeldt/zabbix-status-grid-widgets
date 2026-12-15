@@ -31,3 +31,11 @@
   See guides/problems-navigation.md for verified limits and alternatives.
   Filter-based group navigation remains blocked on a different architecture.
   — copilot
+- 2026-12-15: Superseding the exact-navigation requirement above, the user
+  accepts best-effort event-tag group navigation for scalability. Group
+  Problems links use configured host groups and ancestor tag equalities,
+  with no compiled entity-ID lists. Preserve compatible problem-tag logic;
+  explain unavailable links and approximation limits in the UI and guides.
+  Single-indicator and Item History behavior remain unchanged. Created the
+  separate three-page development preview dashboard 457 without changing
+  the eleven pre-existing dashboards or monitoring objects. — copilot

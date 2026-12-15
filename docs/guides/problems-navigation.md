@@ -1,127 +1,158 @@
-# Problems navigation: compatibility limits
+# Problems navigation
 
-## Current behavior
+## Scalable group links
 
-Group cards open Problems for the indicators actually displayed in that
-card, including its displayed descendants:
+Host, Trigger and Item group cards open a **best-effort event-tag filter** in
+native Zabbix Problems. Their URLs contain:
 
-| Grid | Problems scope |
-| --- | --- |
-| Host | Displayed host IDs |
-| Trigger | Displayed trigger IDs |
-| Item | Deduplicated related trigger IDs of displayed items |
+- The widget's configured **Host groups**, if any. Native Problems expands
+  their subgroups. With no host groups configured, this restriction is absent.
+- An **Equals** event-tag predicate for every grouping layer from the
+  outermost card through the clicked card.
+- Compatible configured **Problem tags**, as described below.
+- The existing active-problems, show-suppressed and show-symptoms options.
 
-Item cards with no related triggers do not open Problems. Item **History**
-and **Select only** actions are separate from Problems navigation.
+Group Problems links never enumerate host, trigger or item IDs. Their length
+depends on filter configuration and path depth, not the number of indicators.
+For example, `sim-dc: 1` → `role: database` under host group **Simulation**
+(`23`) opens Problems with `groupids[]=23`, `sim-dc Equals 1`, and
+`role Equals database`, using native **And/Or** evaluation.
 
-Problems links retain the configured **Problem tags** and their evaluation
-type, select active problems, and include symptoms and suppressed problems.
-Consequently, a linked page can include manually suppressed problems ignored
-by widget status. These are existing behaviors, including for single
-indicators; this investigation does not change them.
+![Nested group cards with the event-tag approximation notice](images/group-problems-navigation.png)
 
-Large cards can exceed a browser, proxy or frontend URL-length limit because
-their links contain host or trigger IDs.
+The footer identifies group links as approximate. Focus or hover the footer
+notice or a linked heading for details. Unavailable headings have a dotted
+underline and a focusable explanation instead of a link. Disabling Problems
+navigation or lacking Problems-page access still disables these links.
+Compact view has no cards or group links.
 
-## Why source filters cannot replace the IDs
+## Group links are not exact indicator drilldowns
 
-The Problems frontend in both reviewed Zabbix branches accepts `groupids`,
-`hostids`, `triggerids`, a problem-name search, and event/problem `tags` with
-`evaltype`. It does **not** accept the grids' current host, item or trigger
-tag filters, host-name wildcard source filters, or item source filters.
-Unsupported query parameters are not an alternative filtering interface.
-
-Only the configured **Problem tags** have the same tag domain as Problems.
-Host-group filters can express a host-group restriction, including its
-subgroups, but cannot express a card's tag-based membership. Sending only
-the configured host groups would open a broader set of problems.
+**Grouping tags and event tags are different domains.** The widgets still
+group by their existing entity tags; only the navigation URL interprets the
+selected path as event tags. This approximation can both omit problems and
+include problems from indicators outside the card.
 
 For example, a Host card for `role=web` can contain a host whose active
-problem has no `role` event tag. Filtering Problems by `role=web` would lose
-that problem. Conversely, another host's problem can carry `role=web`
-without that host belonging to the card. Even current trigger tags are not
-equivalent to event tags: changing a trigger tag does not rewrite existing
-problem-event tags.
+problem has no `role` event tag. Its group link will not find that problem.
+Another host's event can carry `role=web` without its host belonging to the
+card. Even current trigger tags are not equivalent to historical event tags:
+editing a trigger tag does not rewrite tags on existing problem events.
 
-Additional constraints prevent a general native-filter translation:
+The Problems frontend in reviewed Zabbix 7.4 and 8.0 accepts host groups,
+host/trigger IDs and event/problem tags, but not the grids' complete source
+and grouping rules. In particular:
 
-- **Nested cards:** membership includes every ancestor layer, not just the
-  clicked label. Hosts or triggers missing a later required grouping tag can
-  also be excluded from a parent card.
-- **Multivalued tags:** with duplicates disabled, the model chooses the
-  first naturally sorted nonempty value. A tag-equals filter would also
-  match indicators assigned to a different card.
-- **Unspecified:** a missing/nonempty-value test is not a literal
-  `(Unspecified)` tag predicate.
-- **Inherited grouping tags:** Trigger grouping can combine trigger,
-  associated-host, inherited-template and associated-item tags. Item
-  grouping can combine item, host and inherited-template tags. Those sets
-  are not event tags.
-- **Source and display limits:** the source limit applies before grouping;
-  the display cap can further remove indicators, including duplicates.
-  Problems has no filter for that exact selected prefix or trimmed tree.
-  Reapplying source filters without those limits can widen the result.
-- **Item eligibility:** monitored-item selection, item-name/tag filters,
-  recent-value eligibility and item-to-trigger relationships cannot be
-  represented by Problems' event-tag or problem-name filters.
-- **Multi-host triggers and maintenance:** source matching and maintenance
-  eligibility can involve different associated hosts. Replacing a selected
-  trigger set with a host restriction need not preserve its membership.
-- **Suppression:** the widget can exclude manual-only suppression while
-  retaining maintenance suppression, including mixed suppression. Problems'
-  `show_suppressed` switch includes all suppressed problems or excludes all;
-  it cannot express the widget policy.
+- **Other source filters are not transferred:** host-name patterns, host,
+  item and trigger tags, item/trigger-name patterns, monitored-item eligibility
+  and recent-value requirements do not become event-tag filters. A trigger
+  name is not substituted for a problem-event name.
+- **Inherited grouping tags** can come from hosts, templates and items.
+  Their key/value pairs become event-tag predicates, not queries against
+  those original entities.
+- **Parent cards** filter only their own path. They do not require a match
+  for later configured grouping layers.
+- **Multiple tag values** do not preserve first-value assignment, duplicate
+  placement or the natural sorting used by the grid.
+- **Source and display limits** do not constrain Problems. A capped card
+  can open results beyond the displayed subset. Source-cap warnings remain.
+- **Maintenance and suppression** do not reproduce the widget's severity
+  policy. Problems includes symptoms and suppressed problems, as before,
+  including manual-only suppression that widget status can ignore.
+- **Item group links** are not restricted to triggers referencing the
+  displayed items. They can exist even when those items have no related
+  triggers. Item color mode does not change this event-tag navigation.
 
-There is therefore no general exact native-filter replacement for the
-existing tag-group links in either reviewed version. No event-tag
-substitution or source-only fallback has been introduced.
+These are intentional tradeoffs for scalable native Problems navigation,
+not claims of equivalent filtering. Use a single indicator for its existing
+entity-specific link.
 
-## Alternatives and their tradeoffs
+## Preserving configured Problem tags
 
-- **POST or a server-side session redirect:** can avoid long URLs, but still
-  compiles and transfers/stores the selected ID lists. It does not meet the
-  requirement to navigate by source/group predicates.
-- **Mirroring source tags onto events:** requires changing monitoring/tagging
-  policy, does not repair existing events automatically, and still cannot
-  reproduce every grouping, cap, eligibility or suppression rule.
-- **A custom module Problems view:** could accept source configuration and
-  the complete grouping path, re-evaluate membership under the viewer's
-  permissions, and query/render matching problems server-side. This is a new
-  view, not a native Problems filter URL. It needs a defined choice between
-  current membership and the displayed snapshot, explicit cap/suppression
-  semantics, and frontend compatibility and permission tests.
-- **Upstream Problems support:** native entity-tag/source predicates and
-  the required grouping/eligibility semantics would allow genuinely
-  filter-based navigation without replacing the Problems view.
+Native **And/Or** combines different tag names with AND and same-name
+predicates using native grouped logic. Simply appending a grouping equality
+with an already-used tag name can therefore widen a configured problem-tag
+clause instead of intersecting it.
 
-Until a different navigation architecture is selected, retaining existing
-links is safer than silently changing the results or disabling navigation.
+The group-link builder preserves the problem filter where native syntax
+permits:
 
-## Evidence and verification
+- **And/Or:** retain problem-tag clauses with other names and AND the path
+  equalities with them.
+- **Or on one tag name:** express the same native same-name clause under
+  **And/Or**, allowing distinct path tags to be ANDed with it.
+- **Redundant clauses:** if a path equality guarantees a same-name
+  **Equals**, **Exists**, or empty **Contains** condition, replace that
+  clause with the path equality. If it guarantees any branch of a
+  cross-name **Or**, that entire Or clause is redundant.
+- **Other cross-name Or expressions or same-name collisions:** leave the
+  card unlinked with an explanation. The builder does not silently drop a
+  nonredundant filter, change Or into And, or fall back to compiled IDs.
+  Conservative collision handling also leaves some more complex but
+  potentially simplifiable expressions unavailable.
 
-Reviewed on 2026-12-15:
+The generated URL may therefore use **And/Or** even when settings say
+**Or**, but only when the retained/simplified event-tag expression is
+equivalent to the original problem filter AND the path. Saved widget settings
+are never rewritten.
 
-- Zabbix 7.4 revision
-  [`b699d3c`](https://github.com/zabbix/zabbix/tree/b699d3cb0d601e4aeeeaefb3d7f3dc2c3aea3eeb):
-  [`CControllerProblemView`](https://github.com/zabbix/zabbix/blob/b699d3cb0d601e4aeeeaefb3d7f3dc2c3aea3eeb/ui/app/controllers/CControllerProblemView.php)
-  validates accepted inputs;
-  [`CScreenProblem`](https://github.com/zabbix/zabbix/blob/b699d3cb0d601e4aeeeaefb3d7f3dc2c3aea3eeb/ui/include/classes/screens/CScreenProblem.php)
-  expands subgroups and passes tags and suppression options to the
-  Problem/Event API.
-- Zabbix 8.0 revision
-  [`39b5fc5`](https://github.com/zabbix/zabbix/tree/39b5fc5813f671e5dc74d5e45f89d5530b870ec7):
-  [`CControllerProblemView`](https://github.com/zabbix/zabbix/blob/39b5fc5813f671e5dc74d5e45f89d5530b870ec7/ui/app/controllers/CControllerProblemView.php)
-  and
-  [`CScreenProblem`](https://github.com/zabbix/zabbix/blob/39b5fc5813f671e5dc74d5e45f89d5530b870ec7/ui/include/classes/screens/CScreenProblem.php)
-  have the same relevant limitations.
-- Local development frontend: `apiinfo.version` returned `7.4.16`; its
-  installed Problems controller was inspected read-only and has the same
-  relevant accepted inputs. No 8.0 live instance was used for this
-  investigation.
-- Existing focused browser tests cover Host card and indicator links,
-  nested-card click isolation, Trigger links, and Item related-trigger links.
-  All nine selected tests passed; all eight grouping-model tests also passed.
+**Missing tags:** `(Unspecified)` is a synthetic label for a missing or empty
+entity-tag value, not a literal event tag. These cards and their descendants
+are unlinked. A literal tag value named `(Unspecified)` is also unlinked
+because the existing grouping model can merge it with the synthetic branch.
+Special characters and nonempty Unicode values otherwise use ordinary URL
+encoding and exact event-tag equality.
 
-No monitoring objects, existing dashboards or frontend files were modified.
-No demo dashboard or screenshots were created because no navigation behavior
-was changed.
+**Very large filter configurations:** an encoded URL longer than 4096
+characters is left unlinked with an explanation. This guards against common
+URL limits; a deployment can still impose a smaller limit.
+
+## Unchanged single indicators and History
+
+Single-indicator Problems links still use:
+
+| Grid | Single-indicator scope |
+| --- | --- |
+| Host | That host ID |
+| Trigger | That trigger ID |
+| Item | Its deduplicated related trigger IDs |
+
+Their configured Problem tags, evaluation, access checks, active-problems,
+symptom/suppression options, selection and broadcasts are unchanged. An Item
+indicator without related triggers still only selects the item.
+
+Item **History** card and indicator links retain their existing item-ID
+navigation to Graph/Values; they are not Problems links and can still be
+limited by URL length. **Select only** remains non-navigating.
+
+## Compatibility and local verification
+
+Reviewed frontend sources:
+
+- [Zabbix 7.4 controller](https://github.com/zabbix/zabbix/blob/b699d3cb0d601e4aeeeaefb3d7f3dc2c3aea3eeb/ui/app/controllers/CControllerProblemView.php),
+  [Problems query](https://github.com/zabbix/zabbix/blob/b699d3cb0d601e4aeeeaefb3d7f3dc2c3aea3eeb/ui/include/classes/screens/CScreenProblem.php)
+  and [tag evaluator](https://github.com/zabbix/zabbix/blob/b699d3cb0d601e4aeeeaefb3d7f3dc2c3aea3eeb/ui/include/classes/api/helpers/CApiTagHelper.php).
+- [Zabbix 8.0 controller](https://github.com/zabbix/zabbix/blob/39b5fc5813f671e5dc74d5e45f89d5530b870ec7/ui/app/controllers/CControllerProblemView.php),
+  [Problems query](https://github.com/zabbix/zabbix/blob/39b5fc5813f671e5dc74d5e45f89d5530b870ec7/ui/include/classes/screens/CScreenProblem.php)
+  and [tag evaluator](https://github.com/zabbix/zabbix/blob/39b5fc5813f671e5dc74d5e45f89d5530b870ec7/ui/include/classes/api/helpers/CApiTagHelper.php).
+
+On local Zabbix **7.4.16**, dashboard **410**, `sim-dc: 1` →
+`role: database`, was verified by clicking through to Problems and checking
+the selected host group, both Equals tags, evaluation and existing options.
+At verification time the native filter returned no active matching events;
+`problem.get` with those event tags also returned zero. Entity-group counts
+are not a prediction of the number of matching events.
+
+A separate development dashboard, **Status grids - Scalable group Problems
+links** (**457**), has Host, Trigger and Item pages. All three produced the
+same 302-character example URL without host/trigger ID lists. All eleven
+pre-existing dashboards were compared before/after creation and were
+unchanged. No monitoring objects or problem/tag data were changed.
+No live 8.0 instance was used for this change; its relevant native filter
+semantics were source-reviewed.
+
+Focused tests cover nested paths, existing problem filters and evaluation,
+special/missing/multivalue tags, capped sources, unchanged indicators and
+History, and a 2,500-entity group with URL length independent of membership.
+See the [build and test instructions](../../README.md#build-and-test) for
+the optional read-only live example test.

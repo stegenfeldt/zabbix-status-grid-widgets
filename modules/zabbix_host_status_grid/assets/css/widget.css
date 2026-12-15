@@ -42,6 +42,12 @@
 	padding: 3px 8px;
 }
 
+.sg-navigation-notice {
+	cursor: help;
+	text-decoration: underline dotted;
+	text-underline-offset: 3px;
+}
+
 .sg-empty {
 	color: inherit;
 	font-size: 13px;
@@ -176,6 +182,12 @@
 .sg-group-label {
 	min-width: 0;
 	overflow-wrap: anywhere;
+}
+
+.sg-group-label[aria-disabled="true"] {
+	cursor: help;
+	text-decoration: underline dotted;
+	text-underline-offset: 3px;
 }
 
 .sg-group-severity {

@@ -122,7 +122,12 @@ an offset preview with its configured item-based macro text, last value and age.
 **On click** is independent of the color mode:
 
 - **Problems** opens filtered Problems for related triggers. If an indicator
-  has no related triggers, clicking it only selects the item.
+  has no related triggers, clicking it only selects the item. Group cards
+  instead use configured host groups and the ancestor path as native
+  **event-tag** filters, without related-trigger ID lists. This approximation
+  can return problems outside the displayed items or miss their problems.
+  Other source filters, grouping rules and limits are not applied. Group
+  links can exist even if no displayed item has related triggers.
 - **History** opens Graph for numeric items, or Values for non-numeric items
   and mixed groups.
 - **Select only** selects without opening another page.
@@ -133,12 +138,14 @@ an item data set to use the Item status grid as its item source. Save the
 dashboard, then select an item in the grid to update the graph. If creating
 the dashboard through the API, give the Item grid widget a `reference` field
 so other widgets can refer to it.
-Linked pages require viewer access; large card links can exceed the server's
-URL-length limit. The linked Problems page may include suppressed problems
-excluded from widget status.
+Linked pages require viewer access. History card links still contain item IDs
+and can exceed URL limits; group Problems links scale with filter size rather
+than item count. The linked Problems page may include suppressed problems
+excluded from widget status. The footer identifies approximate event-tag group
+links, and unavailable headings explain why on focus or hover.
 
-See [Problems navigation compatibility](problems-navigation.md) for why item
-and inherited tags cannot safely replace related trigger IDs in card links.
+See [Problems navigation](problems-navigation.md) for problem-filter
+combination rules, missing-tag handling and approximation limits.
 
 ## Appearance and troubleshooting
 

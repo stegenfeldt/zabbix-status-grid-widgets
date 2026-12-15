@@ -23,6 +23,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 		$include_suppressed = !empty($fields['include_suppressed']);
 
 		$settings = [
+			'groupids' => array_values($fields['groupids'] ?? []),
 			'tag_keys' => (string) ($fields['tag_keys'] ?? 'sim-dc,sim-rack,role'),
 			'show_tag_names' => !empty($fields['show_tag_names']),
 			'problem_tags' => array_values($fields['problem_tags'] ?? []),

@@ -5,6 +5,7 @@ const {
 	buildTree,
 	countIndicators,
 	countUniqueHosts,
+	groupProblemFilter,
 	highestSeverity,
 	limitTree,
 	normalizeTagKeys
@@ -44,6 +45,63 @@ const hosts = [
 
 test('normalizes tag-key order and removes blank or repeated keys', () => {
 	assert.deepEqual(normalizeTagKeys(' dc, rack, dc, ,hypervisor '), ['dc', 'rack', 'hypervisor']);
+});
+
+test('group Problems filters conjunct the full path with unrelated And/Or problem tags', () => {
+	const path = [{tag: 'sim-dc', value: '1'}, {tag: 'role', value: 'database'}];
+	const tags = [
+		{tag: 'scope', operator: 1, value: 'availability'},
+		{tag: 'scope', operator: 1, value: 'performance'},
+		{tag: 'team/name', operator: 5, value: ''},
+		{tag: '', operator: 0, value: ''}
+	];
+	const original = structuredClone(tags);
+	assert.deepEqual(groupProblemFilter(path, tags), {
+		evaltype: 0, tags: [...tags.slice(0, 3), ...path.map((tag) => ({...tag, operator: 1}))]
+	});
+	assert.deepEqual(tags, original);
+});
+
+test('group Problems filters preserve single-name Or and reject unrepresentable cross-name Or', () => {
+	const path = [{tag: 'sim-dc', value: '1'}, {tag: 'role', value: 'database'}];
+	const tags = [
+		{tag: 'scope', operator: 1, value: 'availability'},
+		{tag: 'scope', operator: 3, value: 'internal'}
+	];
+	assert.deepEqual(groupProblemFilter(path, tags, 2), groupProblemFilter(path, tags, 0));
+	assert.equal(groupProblemFilter(path, [...tags, {tag: 'team', operator: 4, value: ''}], 2).reason, 'logic');
+	assert.equal(groupProblemFilter(path, [], 99).reason, 'logic');
+});
+
+test('group Problems filters simplify implied clauses without widening same-name predicates', () => {
+	const path = [{tag: 'role', value: 'database'}];
+	const equal = {tag: 'role', operator: 1, value: 'database'};
+	for (const operator of [4, 0]) {
+		assert.deepEqual(groupProblemFilter(path, [{tag: 'role', operator, value: ''}]), {
+			evaltype: 0, tags: [equal]
+		});
+	}
+	assert.deepEqual(groupProblemFilter(path, [equal, {tag: 'team', operator: 4, value: ''}], 2), {
+		evaltype: 0, tags: [equal]
+	});
+	assert.deepEqual(groupProblemFilter(path, [equal, {tag: 'role', operator: 1, value: 'web'}]), {
+		evaltype: 0, tags: [equal]
+	});
+	for (const filter of [
+		{tag: 'role', operator: 1, value: 'web'},
+		{tag: 'role', operator: 3, value: 'web'},
+		{tag: 'role', operator: 5, value: ''},
+		{tag: 'role', operator: 0, value: 'data'}
+	]) {
+		assert.equal(groupProblemFilter(path, [filter]).reason, 'overlap');
+	}
+});
+
+test('group Problems filters refuse missing and sentinel-ambiguous grouping values', () => {
+	for (const value of ['', '(Unspecified)']) {
+		assert.equal(groupProblemFilter([{tag: 'role', value}]).reason, 'unspecified');
+		assert.equal(groupProblemFilter([{tag: 'role', value}, {tag: 'sim-dc', value: '1'}]).reason, 'unspecified');
+	}
 });
 
 test('builds nested groups and hides hosts missing a selected tag by default', () => {

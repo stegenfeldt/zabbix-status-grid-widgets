@@ -8,9 +8,12 @@ Notable changes are recorded here. The format follows
 
 ### Added
 
-- Document verified Zabbix 7.4/8.0 Problems group-navigation constraints and
-  alternatives; retain existing navigation rather than substitute event tags
-  for source/group tags.
+- Scalable group-card Problems links for all three grids, using configured
+  host groups and ancestor grouping tags as best-effort native event filters
+  instead of compiled host/trigger ID lists. The UI and guides identify the
+  approximation; ambiguous or incompatible filters have explained non-links.
+- Focused group-navigation regressions, an optional live Simulation example
+  test and a preview screenshot. Single-indicator navigation is unchanged.
 - An Item grid option to hide items without a recent value.
 - Compact view for displaying indicators without group cards or rollups.
 - Item grid sorting by item name or latest raw value, ascending or descending;

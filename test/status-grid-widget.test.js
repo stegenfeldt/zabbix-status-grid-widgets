@@ -345,7 +345,8 @@ test('summary sits in the footer below host counts and remains reachable when co
 	});
 	await render({show_counts: true});
 	const summary = page.locator('.sg-content > .sg-summary');
-	assert.equal(await summary.innerText(), 'Showing 2 of 2 indicators.');
+	assert.equal(await summary.innerText(),
+		'Showing 2 of 2 indicators. Group links approximate event-tag matches.');
 	assert.equal(await page.locator('.sg-root-group > .sg-group-heading .sg-count').innerText(), '2 hosts');
 	let positions = await page.evaluate(() => {
 		const body = document.querySelector('.widget-body').getBoundingClientRect();
@@ -416,31 +417,108 @@ test('links to host-filtered active problems with the configured tag filter', as
 	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)), {_hostid: ['1'], _hostids: ['1']});
 });
 
-test('cards link to their displayed hosts with the configured problem tags', async () => {
+test('cards link to configured host groups and ancestor event tags, not displayed host IDs', async () => {
 	const selectedHosts = [...hosts, {
 		id: '3', name: 'three', severity: null, tags: [
 			{tag: 'sim-dc', value: '1'}, {tag: 'role', value: 'db'}
 		]
 	}];
-	await render({problem_tags: [{tag: 'scope', operator: 1, value: 'availability'}]}, selectedHosts);
+	await render({groupids: ['23'], problem_tags: [{tag: 'scope', operator: 1, value: 'availability'}]}, selectedHosts);
 	const group = page.locator('.sg-group[data-level="0"]').first();
 	const groupUrl = new URL(await group.locator(':scope > .sg-group-heading .sg-group-link').getAttribute('href'));
-	assert.deepEqual(groupUrl.searchParams.getAll('hostids[]').sort(), ['1', '3']);
+	assert.deepEqual(groupUrl.searchParams.getAll('hostids[]'), []);
+	assert.deepEqual(groupUrl.searchParams.getAll('triggerids[]'), []);
+	assert.deepEqual(groupUrl.searchParams.getAll('groupids[]'), ['23']);
 	assert.equal(groupUrl.searchParams.get('tags[0][value]'), 'availability');
+	assert.equal(groupUrl.searchParams.get('tags[1][tag]'), 'sim-dc');
+	assert.equal(groupUrl.searchParams.get('tags[1][operator]'), '1');
+	assert.equal(groupUrl.searchParams.get('tags[1][value]'), '1');
+	assert.equal(groupUrl.searchParams.get('tags[2][tag]'), null);
+	assert.match(await page.locator('.sg-navigation-notice').innerText(), /approximate event-tag matches/);
+	assert.match(await page.locator('.sg-navigation-notice').getAttribute('title'), /not displayed indicators/);
 
 	const child = group.locator('.sg-group[data-level="1"]').first();
 	const childUrl = new URL(await child.locator(':scope > .sg-group-heading .sg-group-link').getAttribute('href'));
-	assert.deepEqual(childUrl.searchParams.getAll('hostids[]'), ['3']);
+	assert.deepEqual(childUrl.searchParams.getAll('hostids[]'), []);
+	assert.equal(childUrl.searchParams.get('tags[2][tag]'), 'role');
+	assert.equal(childUrl.searchParams.get('tags[2][operator]'), '1');
+	assert.equal(childUrl.searchParams.get('tags[2][value]'), 'db');
 	const popupPromise = page.waitForEvent('popup');
 	await child.click({position: {x: 2, y: 2}});
 	const popup = await popupPromise;
 	await popup.waitForLoadState();
-	assert.deepEqual(new URL(popup.url()).searchParams.getAll('hostids[]'), ['3']);
+	assert.equal(popup.url(), childUrl.toString());
 	await popup.close();
 
 	await render({max_hosts: 1}, selectedHosts);
 	const limitedUrl = new URL(await page.locator('.sg-group-link').first().getAttribute('href'));
-	assert.deepEqual(limitedUrl.searchParams.getAll('hostids[]'), ['1']);
+	assert.deepEqual(limitedUrl.searchParams.getAll('hostids[]'), []);
+	assert.deepEqual(limitedUrl.searchParams.getAll('groupids[]'), []);
+	assert.equal(limitedUrl.searchParams.get('tags[0][value]'), '1');
+});
+
+test('group links encode special multivalue tags and remain independent of large source lists and caps', async () => {
+	const key = 'dc/name & [zone]';
+	const value = 'München + "east" & [a]/?=';
+	const data = Array.from({length: 2500}, (_, index) => ({
+		id: String(index + 1), name: `host-${index}`, severity: null,
+		tags: [{tag: key, value}, {tag: 'role', value: 'web'}, {tag: 'role', value: 'db'}]
+	}));
+	await render({tag_keys: `${key},role`, groupids: ['23', '24'], max_hosts: 5000,
+		duplicate_hosts: true}, data);
+	const urls = await page.locator('.sg-group[data-level="1"] > .sg-group-heading > .sg-group-link')
+		.evaluateAll((links) => links.map((link) => link.href));
+	assert.equal(urls.length, 2);
+	for (const href of urls) {
+		const url = new URL(href);
+		assert.ok(href.length < 600);
+		assert.deepEqual(url.searchParams.getAll('groupids[]'), ['23', '24']);
+		assert.deepEqual(url.searchParams.getAll('hostids[]'), []);
+		assert.deepEqual(url.searchParams.getAll('triggerids[]'), []);
+		assert.equal(url.searchParams.get('tags[0][tag]'), key);
+		assert.equal(url.searchParams.get('tags[0][value]'), value);
+	}
+	assert.deepEqual(urls.map((href) => new URL(href).searchParams.get('tags[1][value]')), ['db', 'web']);
+	const rootUrl = await page.locator('.sg-group-link').first().getAttribute('href');
+	await render({tag_keys: `${key},role`, max_hosts: 1, groupids: ['23', '24']}, data);
+	assert.equal(await page.locator('.sg-group-link').first().getAttribute('href'), rootUrl);
+	await page.evaluate(() => {
+		widget._lastResponse.source_truncated = true;
+		widget._render(widget._lastResponse);
+	});
+	assert.match(await page.locator('.sg-warning').first().innerText(), /source host list was capped/);
+	assert.equal(await page.locator('.sg-group-link').first().getAttribute('href'), rootUrl);
+});
+
+test('ambiguous group filters have accessible explanations without falling back to ID lists', async () => {
+	await render({tag_keys: 'sim-dc,missing', show_unspecified: true});
+	const unavailable = page.locator('.sg-group-label[aria-disabled="true"]');
+	assert.equal(await unavailable.count(), 2);
+	assert.match(await unavailable.first().getAttribute('title'), /Unspecified/);
+	assert.equal(await unavailable.first().getAttribute('tabindex'), '0');
+	assert.equal(await page.locator('.sg-group-link').count(), 2);
+
+	await render({problem_tags_evaltype: 2, problem_tags: [
+		{tag: 'scope', operator: 1, value: 'availability'},
+		{tag: 'team', operator: 1, value: 'operations'}
+	]});
+	assert.equal(await page.locator('.sg-group-link').count(), 0);
+	assert.match(await unavailable.first().getAttribute('title'), /Or expression/);
+	assert.equal(await page.locator('a.sg-indicator').count(), 2);
+	const indicator = new URL(await page.locator('a.sg-indicator').first().getAttribute('href'));
+	assert.equal(indicator.searchParams.get('evaltype'), '2');
+	assert.equal(indicator.searchParams.get('tags[1][tag]'), 'team');
+	assert.deepEqual(indicator.searchParams.getAll('hostids[]'), ['1']);
+
+	await render({problem_tags: [{tag: 'role', operator: 1, value: 'unrelated'}]});
+	assert.equal(await page.locator('.sg-group-link').count(), 2);
+	assert.match(await unavailable.first().getAttribute('title'), /same name/);
+
+	await render({tag_keys: 'long'}, [{id: '1', name: 'one', severity: null,
+		tags: [{tag: 'long', value: 'é'.repeat(1000)}]}]);
+	assert.equal(await page.locator('.sg-group-link').count(), 0);
+	assert.match(await unavailable.first().getAttribute('title'), /4096/);
+	assert.equal(await page.locator('a.sg-indicator').count(), 1);
 });
 
 test('indicator selection broadcasts without navigation when navigation is disabled', async () => {
@@ -796,7 +874,7 @@ test('trigger grid links cards and indicators to triggers and publishes associat
 		widget._lastResponse = {hosts: triggers, settings};
 		widget._render(widget._lastResponse);
 	}, {settings: {...settings, tag_keys: 'scope', duplicate_hosts: true, show_counts: true,
-		problem_tags: [{tag: 'scope', operator: 1, value: 'availability'}]}, triggers});
+		groupids: ['23'], problem_tags: [{tag: 'service', operator: 1, value: 'availability'}]}, triggers});
 
 	assert.equal(await page.locator('.sg-indicator').count(), 2);
 	assert.equal(await page.locator('.sg-count').first().innerText(), '2 triggers');
@@ -807,7 +885,11 @@ test('trigger grid links cards and indicators to triggers and publishes associat
 	assert.deepEqual(url.searchParams.getAll('hostids[]'), []);
 	assert.equal(url.searchParams.get('tags[0][value]'), 'availability');
 	const cardUrl = new URL(await page.locator('.sg-group-link').first().getAttribute('href'));
-	assert.deepEqual(cardUrl.searchParams.getAll('triggerids[]').sort(), ['101', '102']);
+	assert.deepEqual(cardUrl.searchParams.getAll('triggerids[]'), []);
+	assert.deepEqual(cardUrl.searchParams.getAll('hostids[]'), []);
+	assert.deepEqual(cardUrl.searchParams.getAll('groupids[]'), ['23']);
+	assert.equal(cardUrl.searchParams.get('tags[1][tag]'), 'scope');
+	assert.equal(cardUrl.searchParams.get('tags[1][value]'), 'prod');
 	await indicator.hover();
 	assert.equal(await page.locator('.sg-indicator-preview-label').innerText(), 'resolved hover');
 	await assertPreviewPosition(indicator);
@@ -846,7 +928,7 @@ test('item problem mode shows unknowns, links related triggers and publishes ite
 		widget._lastResponse = {hosts: items, settings};
 		widget._render(widget._lastResponse);
 	}, {settings: {...settings, mode: 0, click_action: 0, tag_keys: 'scope', show_counts: true,
-		problem_tags: [{tag: 'scope', operator: 1, value: 'availability'}]}, items});
+		groupids: ['23'], problem_tags: [{tag: 'service', operator: 1, value: 'availability'}]}, items});
 	const problem = page.locator('.sg-indicator[data-itemid="101"]');
 	const unknown = page.locator('.sg-indicator[data-itemid="102"]');
 	assert.equal(await unknown.evaluate((el) => el.tagName), 'BUTTON');
@@ -858,12 +940,22 @@ test('item problem mode shows unknowns, links related triggers and publishes ite
 	assert.deepEqual(url.searchParams.getAll('triggerids[]'), ['201', '202']);
 	assert.equal(url.searchParams.get('tags[0][value]'), 'availability');
 	const cardUrl = new URL(await page.locator('.sg-group-link').first().getAttribute('href'));
-	assert.deepEqual(cardUrl.searchParams.getAll('triggerids[]'), ['201', '202']);
+	assert.deepEqual(cardUrl.searchParams.getAll('triggerids[]'), []);
+	assert.deepEqual(cardUrl.searchParams.getAll('hostids[]'), []);
+	assert.deepEqual(cardUrl.searchParams.getAll('groupids[]'), ['23']);
+	assert.equal(cardUrl.searchParams.get('tags[1][tag]'), 'scope');
+	assert.equal(cardUrl.searchParams.get('tags[1][value]'), 'prod');
 	await unknown.click();
 	assert.deepEqual(await page.evaluate(() => window.broadcasts.at(-1)),
 		{_hostid: ['12'], _hostids: ['12'], _itemid: ['102'], _itemids: ['102']});
 	await page.evaluate(() => widget.onResize());
 	assert.equal(await page.locator('.sg-indicator[data-itemid="102"]').getAttribute('aria-pressed'), 'true');
+	await page.evaluate(() => {
+		widget._lastResponse.hosts.forEach((item) => { item.triggerids = []; });
+		widget._render(widget._lastResponse);
+	});
+	assert.equal(await page.locator('a.sg-indicator').count(), 0);
+	assert.equal(await page.locator('.sg-group-link').count(), 1);
 });
 
 test('dimmed indicators remain counted but do not affect host or item group status', async () => {
@@ -927,6 +1019,7 @@ test('item threshold mode colors values, marks unknown and links to item history
 	const groupUrl = new URL(await page.locator('.sg-group-link').first().getAttribute('href'));
 	assert.equal(groupUrl.searchParams.get('action'), 'showvalues');
 	assert.deepEqual(groupUrl.searchParams.getAll('itemids[]').sort(), ['101', '102']);
+	assert.equal(await page.locator('.sg-navigation-notice').count(), 0);
 	await page.evaluate(() => {
 		widget._lastResponse.hosts[1].is_numeric = true;
 		widget._render(widget._lastResponse);

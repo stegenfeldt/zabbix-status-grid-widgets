@@ -49,6 +49,16 @@ test also creates temporary hosts, a host group and a maintenance period, and
 manually suppresses a test problem. Run these tests only on a development
 instance where those changes are acceptable.
 
+For the read-only Simulation group-link test, set `ZABBIX_GRID_TEST_URL`,
+`ZABBIX_GRID_TEST_USER`, `ZABBIX_GRID_TEST_PASSWORD` and
+`ZABBIX_GRID_TEST_GROUP_DASHBOARD_ID`, then run
+`node --test test/group-problems.integration.test.js`. The dashboard fixture
+must contain a Host grid using host group Simulation (`23`), grouping keys
+`sim-dc,role`, visible tag names and a `sim-dc: 1` → `role: database` card.
+The local example is dashboard `410`; no API token is needed. The test only
+browses the dashboard and Problems, updating the logged-in user's native
+Problems filter preferences but not dashboard or monitoring objects.
+
 The package command creates
 `dist/zabbix-status-grid-1.0.1.zip`. It contains the license, changelog and
 all three module directories at its root.
@@ -120,12 +130,14 @@ so existing dashboard configurations remain compatible.
   macros available to the Top hosts text column, user macros and macro
   functions (for example `{{HOST.NAME}.regsub("^(.*)$", "\1")}`). Item
   macros are not supported because indicators represent hosts, not items.
-- Clicking a group card opens Problems for the hosts displayed in that card.
-  Clicking an indicator selects its host and opens Problems for that host. Both
-  retain the widget's problem-tag filters and require Problems-page access.
-  Disable **Open Problems when clicked** to select hosts without opening pages.
-  Card links enumerate host IDs, so very large cards can exceed the frontend
-  server's URL-length limit.
+- Group cards open approximate native Problems filters using configured host
+  groups and ancestor grouping tags mapped to **event tags**, without compiled
+  host/trigger ID lists. Other source filters, grouping rules and caps are not
+  reproduced. Compatible problem filters are retained; unavailable headings
+  explain why on focus or hover. See [Problems navigation](docs/guides/problems-navigation.md).
+  Indicators keep their existing host-specific Problems links and problem-tag
+  evaluation. Both require Problems-page access. Disable **Open Problems when
+  clicked** to select hosts without opening pages.
 - The selected host is published as a dashboard data source. Configure other
   compatible widgets to use this Host status grid as their host source. When another
   widget refers to it, the first visible host is selected until another is

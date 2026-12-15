@@ -67,14 +67,19 @@ macros, user macros and macro functions, but not item macros.
 The severity legend and indicator labels use names configured in
 **Administration → General → Trigger displaying options**.
 
-Click an indicator to select its host and open filtered Problems; click a group
-card to open Problems for the hosts in that card. Disable **Open Problems when
-clicked** to select without navigating. Problems links require access to that
-page; very large cards can exceed the server's URL-length limit. The linked
-Problems page may include suppressed problems excluded from widget severity.
+Click an indicator to select its host and open host-filtered Problems.
+Group cards instead open approximate Problems filters using configured host
+groups and the full ancestor-tag path as **event tags**, without host-ID lists.
+This can omit problems or include results outside the displayed card; other
+source/grouping rules and limits are not applied. The footer explains the
+approximation. Missing-tag cards and incompatible problem-tag expressions
+have no link and explain why on focus or hover.
 
-See [Problems navigation compatibility](problems-navigation.md) for why
-host/group tags cannot safely replace the selected IDs in large card links.
+Disable **Open Problems when clicked** to select without navigating.
+Problems links require access to that page and may include suppressed
+problems excluded from widget severity. See
+[Problems navigation](problems-navigation.md) for filter-combination rules,
+examples and limitations.
 
 The selected host is available as a dashboard data source for compatible
 widgets. Configure the receiving widget to use this grid as its host source.

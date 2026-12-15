@@ -82,6 +82,16 @@ class CWidgetZabbixItemStatusGrid extends CWidgetZabbixStatusGrid {
 		return legend;
 	}
 
+	_canOpenGroupProblems(settings) {
+		return settings.can_open_problems && settings.click_action !== 1 && settings.click_action !== 2;
+	}
+
+	_groupNavigation(node, settings, path) {
+		return settings.click_action === 1
+			? {url: this._navigationUrl([...ZabbixStatusGridModel.countUniqueHosts(node)], settings)}
+			: super._groupNavigation(node, settings, path);
+	}
+
 	_navigationUrl(itemids, settings) {
 		if (settings.click_action === 2) {
 			return null;
