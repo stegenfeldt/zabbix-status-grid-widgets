@@ -84,6 +84,51 @@ test('sorts higher severities first and enforces the indicator cap', () => {
 	assert.equal(limited.tree.children[0].children[0].hosts[0].id, '3');
 });
 
+test('sorts item names naturally within groups independently of status', () => {
+	const items = [
+		{id: '3', name: 'host A: disk 10', sort_name: 'disk 10', rank: 9, tags: [{tag: 'g', value: 'A'}]},
+		{id: '2', name: 'host Z: disk 2', sort_name: 'disk 2', rank: 0, tags: [{tag: 'g', value: 'A'}]},
+		{id: '1', name: 'host A: disk 2', sort_name: 'disk 2', rank: 1, tags: [{tag: 'g', value: 'A'}]},
+		{id: '4', name: 'host B: disk 1', sort_name: 'disk 1', rank: 0, tags: [{tag: 'g', value: 'B'}]}
+	];
+	const ids = (order) => buildTree(items, 'g', {sortOrder: order}).children
+		.map((group) => group.hosts.map((item) => item.id));
+	assert.deepEqual(ids(undefined), [['3', '1', '2'], ['4']]);
+	assert.deepEqual(ids(1), [['1', '2', '3'], ['4']]);
+	assert.deepEqual(ids(2), [['3', '2', '1'], ['4']]);
+	assert.deepEqual(limitTree(buildTree(items, '', {sortOrder: 1}), 2).tree.hosts.map((item) => item.id),
+		['4', '1']);
+});
+
+test('sorts numeric and text values with missing values last in both directions', () => {
+	const items = [
+		['1', 'missing B', null, true],
+		['2', 'large', '18446744073709551615', true],
+		['3', 'large earlier', '18446744073709551614', true],
+		['4', 'negative', '-2.5e1', true],
+		['5', 'fraction', '.5', true],
+		['6', 'zero B', '-0.00', true],
+		['7', 'zero A', '0e5', true],
+		['8', 'text 10', 'disk 10', false],
+		['9', 'text 2', 'disk 2', false],
+		['10', 'missing A', null, false],
+		['11', 'small negative', '-0.01', true],
+		['12', 'negative equal', '-25.0', true]
+	].map(([id, name, sort_value, is_numeric]) => ({
+		id, name, sort_name: name, sort_value, is_numeric, rank: 0, tags: []
+	}));
+	const ids = (sortOrder) => buildTree(items, '', {sortOrder}).hosts.map((item) => item.id);
+	assert.deepEqual(ids(3), ['4', '12', '11', '7', '6', '5', '3', '2', '9', '8', '10', '1']);
+	assert.deepEqual(ids(4), ['2', '3', '5', '7', '6', '11', '4', '12', '8', '9', '10', '1']);
+	assert.deepEqual(limitTree(buildTree(items, '', {sortOrder: 3}), 2).tree.hosts.map((item) => item.id),
+		['4', '12']);
+	const equalItems = [
+		{id: '102', name: 'same', sort_value: '1e1', is_numeric: true, tags: []},
+		{id: '101', name: 'same', sort_value: '10.0', is_numeric: true, tags: []}
+	];
+	assert.deepEqual(buildTree(equalItems, '', {sortOrder: 4}).hosts.map((item) => item.id), ['101', '102']);
+});
+
 test('dimmed indicators count but do not contribute to group severity', () => {
 	const tree = buildTree([
 		{id: '1', name: 'dimmed', severity: 5, dimmed: true, tags: [{tag: 'dc', value: 'A'}]},

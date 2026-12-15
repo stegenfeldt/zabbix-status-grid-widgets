@@ -24,6 +24,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 		$limit = max(1, min(999999, (int) ($fields['max_hosts']
 			?? CSettingsHelper::get(CSettingsHelper::SEARCH_LIMIT))));
 		$mode = (int) ($fields['mode'] ?? WidgetForm::MODE_PROBLEMS);
+		$sort_order = (int) ($fields['sort_order'] ?? WidgetForm::SORT_STATUS);
 		$click_action = (int) $fields['click_action'];
 		$group_keys = array_fill_keys(array_filter(
 			array_map('trim', explode(',', (string) ($fields['tag_keys'] ?? ''))),
@@ -41,6 +42,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			'problem_view_show' => TRIGGERS_OPTION_IN_PROBLEM,
 			'show_unspecified' => !empty($fields['show_unspecified']),
 			'duplicate_hosts' => !empty($fields['duplicate_hosts']),
+			'sort_order' => $sort_order,
 			'compact_view' => !empty($fields['compact_view']),
 			'show_counts' => !empty($fields['show_counts']),
 			'show_legend' => !array_key_exists('show_legend', $fields) || !empty($fields['show_legend']),
@@ -279,6 +281,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$result[] = [
 				'id' => $id,
 				'name' => ($item['hosts'][0]['name'] ?? '').': '.$item['name_resolved'],
+				'sort_name' => $item['name_resolved'],
 				'hover_text' => $item['hover_text'],
 				'is_numeric' => $numeric,
 				'hostids' => [(string) $item['hostid']],
@@ -294,6 +297,9 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'threshold_label' => $threshold_label,
 				'details' => $details
 			];
+			if (in_array($sort_order, [WidgetForm::SORT_VALUE_ASC, WidgetForm::SORT_VALUE_DESC], true)) {
+				$result[count($result) - 1]['sort_value'] = $sample === null ? null : (string) $sample['value'];
+			}
 		}
 		$this->setResponse(new CControllerResponseData([
 			'name' => $this->getInput('name', $this->widget->getName()),

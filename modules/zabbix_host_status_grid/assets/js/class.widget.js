@@ -53,7 +53,8 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 		const model = ZabbixStatusGridModel;
 		const tree = model.buildTree(hosts, settings.tag_keys ?? '', {
 			showUnspecified: settings.show_unspecified,
-			duplicateHosts: settings.duplicate_hosts
+			duplicateHosts: settings.duplicate_hosts,
+			sortOrder: settings.sort_order
 		});
 		const limited = model.limitTree(tree, settings.max_hosts ?? 2000);
 		const visibleHosts = model.countUniqueHosts(limited.tree);
