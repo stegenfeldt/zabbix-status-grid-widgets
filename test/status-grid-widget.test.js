@@ -630,6 +630,76 @@ test('indicator sizes reflow without overlap in normal and virtualized lists', a
 	}
 });
 
+test('virtualized groups fill available height after indicator size and widget changes', async () => {
+	const selectedHosts = Array.from({length: 93}, (_, index) => ({
+		id: String(index + 1), name: `host-${index + 1}`, severity: null,
+		tags: [{tag: 'site', value: 'A'}, {tag: 'rack', value: '1'}]
+	}));
+	await page.locator('.widget-body').evaluate(el => {
+		el.style.width = '700px';
+		el.style.height = '650px';
+		el.style.overflowY = 'auto';
+	});
+
+	for (const compact of [false, true]) {
+		await render({tag_keys: 'site', compact_view: compact, show_legend: false, size: 24}, selectedHosts);
+		await page.locator('.sg-host-list-virtual .sg-indicator').first().waitFor();
+		await page.evaluate(() => {
+			widget._lastResponse.settings.size = 48;
+			widget._render(widget._lastResponse);
+		});
+		const list = page.locator('.sg-host-list-virtual');
+		await list.locator('.sg-indicator').first().waitFor();
+		const large = await list.evaluate(el => ({
+			height: el.clientHeight, width: el.clientWidth,
+			columns: getComputedStyle(el).gridTemplateColumns.split(' ').length,
+			size: el.querySelector('.sg-indicator').getBoundingClientRect().width
+		}));
+		assert.ok(large.height > 400, JSON.stringify({compact, large}));
+		assert.equal(large.size, 48);
+		assert.equal(large.columns, Math.max(1, Math.floor((large.width + 4) / 52)));
+		assert.equal(await list.locator('.sg-indicator').count(), 93);
+
+		await page.locator('.widget-body').evaluate(el => {
+			el.style.width = '250px';
+			el.style.height = '200px';
+		});
+		await page.evaluate(() => widget.onResize());
+		await list.locator('.sg-indicator').first().waitFor();
+		await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
+		await page.waitForFunction(() =>
+			document.querySelector('.sg-host-list-virtual [data-hostid="93"]') !== null);
+		await page.locator('.widget-body').evaluate(el => {
+			el.style.width = '700px';
+			el.style.height = '650px';
+		});
+	}
+});
+
+test('virtualized nested groups retain separate scroll windows and balanced cards', async () => {
+	const selectedHosts = Array.from({length: 186}, (_, index) => ({
+		id: String(index + 1), name: `host-${index + 1}`, severity: null,
+		tags: [{tag: 'site', value: index < 93 ? 'A' : 'B'}, {tag: 'rack', value: '1'}]
+	}));
+	await page.locator('.widget-body').evaluate(el => {
+		el.style.width = '1200px';
+		el.style.height = '700px';
+		el.style.overflowY = 'auto';
+	});
+	await render({tag_keys: 'site,rack', show_legend: false, size: 48}, selectedHosts);
+	const lists = page.locator('.sg-host-list-virtual');
+	await lists.nth(1).locator('.sg-indicator').first().waitFor();
+	assert.equal(await lists.count(), 2);
+	const heights = await lists.evaluateAll(elements => elements.map(el => el.clientHeight));
+	assert.ok(heights.every(height => height > 400), JSON.stringify(heights));
+	assert.ok(Math.abs(heights[0] - heights[1]) <= 1);
+	await lists.first().evaluate(el => { el.scrollTop = el.scrollHeight; });
+	await page.waitForFunction(() =>
+		document.querySelector('.sg-host-list-virtual [data-hostid="93"]') !== null);
+	assert.equal(await lists.nth(1).evaluate(el => el.scrollTop), 0);
+	assert.ok(await lists.nth(1).locator('[data-hostid="94"]').count());
+});
+
 test('trigger grid links cards and indicators to triggers and publishes associated hosts', async () => {
 	await page.addScriptTag({path: path.join(triggerModulePath, 'assets/js/status-grid-model.js')});
 	await page.addScriptTag({path: path.join(triggerModulePath, 'assets/js/class.widget.js')});

@@ -303,6 +303,14 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 		const columns = Math.max(1, Math.floor((list.clientWidth + gap) / (size + gap)));
 		const rowHeight = size + gap;
 		list.style.setProperty('--sg-virtual-height', `${Math.ceil(hosts.length / columns) * rowHeight - gap}px`);
+		if (!list.classList.contains('sg-compact-list')) {
+			// The initial height bounds the grid's intrinsic size; then fill its allocated row.
+			const group = list.parentElement;
+			const groupStyle = getComputedStyle(group);
+			const availableHeight = group.getBoundingClientRect().bottom - list.getBoundingClientRect().top
+				- parseFloat(groupStyle.paddingBottom) - parseFloat(groupStyle.borderBottomWidth);
+			list.style.height = `${Math.max(0, availableHeight)}px`;
+		}
 		const visibleRows = Math.ceil(list.clientHeight / rowHeight) + 2;
 		const firstRow = Math.max(0, Math.floor(list.scrollTop / rowHeight));
 		const start = firstRow * columns;
