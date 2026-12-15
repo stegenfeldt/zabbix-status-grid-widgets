@@ -25,3 +25,9 @@
 - 2026-12-15: Where feasible, create a separate demo dashboard for each
   issue's changed setting or behavior, for verification and later screenshots.
   — copilot
+- 2026-12-15: Native Zabbix 7.4/8.0 Problems filters cannot faithfully express
+  arbitrary grid source/tag-group membership. Preserve current navigation;
+  do not replace entity tags with event tags or drop source/display caps.
+  See guides/problems-navigation.md for verified limits and alternatives.
+  Filter-based group navigation remains blocked on a different architecture.
+  — copilot

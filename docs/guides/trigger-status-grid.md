@@ -84,6 +84,9 @@ without navigating. Problems links require access to that page; large cards can
 exceed the server's URL-length limit. The linked Problems page may include
 suppressed problems excluded from widget severity.
 
+See [Problems navigation compatibility](problems-navigation.md) for limits
+of native Problems filters and large tag-group card links.
+
 Selection publishes the first associated host and all associated hosts to
 compatible dashboard widgets. Configure the receiving widget to use this grid
 as its host source. Zabbix does not provide a trigger dashboard output type.

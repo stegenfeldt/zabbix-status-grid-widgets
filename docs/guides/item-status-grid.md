@@ -137,6 +137,9 @@ Linked pages require viewer access; large card links can exceed the server's
 URL-length limit. The linked Problems page may include suppressed problems
 excluded from widget status.
 
+See [Problems navigation compatibility](problems-navigation.md) for why item
+and inherited tags cannot safely replace related trigger IDs in card links.
+
 ## Appearance and troubleshooting
 
 Show counts, tag names and the legend as needed. **Display** controls pattern

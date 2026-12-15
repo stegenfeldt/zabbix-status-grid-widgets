@@ -73,6 +73,9 @@ clicked** to select without navigating. Problems links require access to that
 page; very large cards can exceed the server's URL-length limit. The linked
 Problems page may include suppressed problems excluded from widget severity.
 
+See [Problems navigation compatibility](problems-navigation.md) for why
+host/group tags cannot safely replace the selected IDs in large card links.
+
 The selected host is available as a dashboard data source for compatible
 widgets. Configure the receiving widget to use this grid as its host source.
 The first visible host is selected initially when another widget refers to the

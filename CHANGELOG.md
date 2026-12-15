@@ -8,6 +8,9 @@ Notable changes are recorded here. The format follows
 
 ### Added
 
+- Document verified Zabbix 7.4/8.0 Problems group-navigation constraints and
+  alternatives; retain existing navigation rather than substitute event tags
+  for source/group tags.
 - An Item grid option to hide items without a recent value.
 - Compact view for displaying indicators without group cards or rollups.
 - Item grid sorting by item name or latest raw value, ascending or descending;
