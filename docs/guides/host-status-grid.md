@@ -40,6 +40,11 @@ values for a key use the first sorted value by default; enable **Show hosts
 in every matching tag value** to show them in each matching branch. Optional
 counts and tag names make group headings easier to interpret.
 
+Enable **Compact view** to combine indicators into one grid without group
+cards, headings or rollups. It works best with a single group. Grouping
+settings still control which indicators appear and whether hosts are repeated;
+group counts and card links are unavailable in this view.
+
 **Maximum indicators**, under **Advanced configuration**, limits the source
 hosts before grouping. Grouping by tag is not a source filter: choose host
 groups or raise the limit if the widget warns that results were truncated.

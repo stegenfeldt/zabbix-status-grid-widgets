@@ -71,6 +71,7 @@ class WidgetForm extends CWidgetForm {
 			->addField((new CWidgetFieldCheckBox('interpolation', _('Color interpolation')))->setDefault(0))
 			->addField((new CWidgetFieldCheckBox('show_unspecified', _('Show items with missing tags')))->setDefault(0))
 			->addField((new CWidgetFieldCheckBox('duplicate_hosts', _('Show items in every matching tag value')))->setDefault(0))
+			->addField((new CWidgetFieldCheckBox('compact_view', _('Compact view')))->setDefault(0))
 			->addField((new CWidgetFieldCheckBox('show_counts', _('Show item counts')))->setDefault(0))
 			->addField((new CWidgetFieldCheckBox('show_legend', _('Show legend')))->setDefault(1))
 			->addField(new CWidgetFieldRadioButtonList('click_action', _('On click'), [

@@ -26,6 +26,8 @@ $groupids_field = new CWidgetFieldMultiSelectGroupView($data['fields']['groupids
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['include_suppressed']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['show_unspecified']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['duplicate_hosts']))
+	->addField((new CWidgetFieldCheckBoxView($data['fields']['compact_view']))
+		->setFieldHint(makeHelpIcon(_('Combines indicators into one grid and hides group cards and their status markers. Best for a single group.'))))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['show_counts']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['show_legend']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['open_problems']))

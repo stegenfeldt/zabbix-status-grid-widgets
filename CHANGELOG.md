@@ -6,6 +6,10 @@ Notable changes are recorded here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Compact view for displaying indicators without group cards or rollups.
+
 ### Fixed
 
 - Expand group cards to fill the available widget height.

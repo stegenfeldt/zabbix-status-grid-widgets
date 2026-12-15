@@ -92,7 +92,24 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 			if (settings.show_legend !== false) {
 				content.appendChild(this._renderLegend(settings));
 			}
-			content.appendChild(this._renderNode(limited.tree, settings, true));
+			if (settings.compact_view) {
+				const indicators = [];
+				const collect = (node) => {
+					for (const host of node.hosts) {
+						indicators.push(host);
+					}
+					for (const child of node.children) {
+						collect(child);
+					}
+				};
+				collect(limited.tree);
+				const list = this._renderHostList(indicators, settings);
+				list.classList.add('sg-compact-list');
+				content.appendChild(list);
+			}
+			else {
+				content.appendChild(this._renderNode(limited.tree, settings, true));
+			}
 
 			if (limited.truncated) {
 				const warning = document.createElement('div');

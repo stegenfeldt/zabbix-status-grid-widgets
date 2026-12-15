@@ -47,6 +47,7 @@ class WidgetForm extends CWidgetForm {
 				->setDefault(0))
 			->addField((new CWidgetFieldCheckBox('show_unspecified', _('Show triggers with missing tags')))->setDefault(0))
 			->addField((new CWidgetFieldCheckBox('duplicate_hosts', _('Show triggers in every matching tag value')))->setDefault(0))
+			->addField((new CWidgetFieldCheckBox('compact_view', _('Compact view')))->setDefault(0))
 			->addField((new CWidgetFieldCheckBox('show_counts', _('Show trigger counts')))->setDefault(0))
 			->addField((new CWidgetFieldCheckBox('show_legend', _('Show legend')))->setDefault(1))
 			->addField((new CWidgetFieldCheckBox('open_problems', _('Open Problems when clicked')))->setDefault(1))
