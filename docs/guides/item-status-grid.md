@@ -54,6 +54,24 @@ cards, headings or rollups. It works best with a single group. Grouping
 settings still control which indicators appear and whether items are repeated;
 group counts and card links are unavailable in this view.
 
+## Sort indicators
+
+**Sort indicators** orders items within each group, including in compact
+view. **Status (highest first)** is the default for new and existing widgets.
+Choose ascending or descending **Item name** or **Value** to sort independently
+of status; group headings are ordered by label when not truncated. Names use the
+resolved item name and natural ordering (for example, `disk 2` before
+`disk 10`).
+
+Value sorting uses the latest raw value within the configured history period,
+in either color mode. Numeric values are compared numerically and appear
+before text values in both directions. Items without a recent value appear
+last, also in both directions. Equal values are ordered by item name and host.
+Source and display limits can exclude matching items before all results can
+be shown; sorting does not retrieve items beyond the source limit.
+
+![Item grids comparing status, name and value sorting using simulated data](images/item-sorting.png)
+
 ## Choose colors
 
 **Related problems** uses the highest severity of matching active problems from
@@ -78,6 +96,12 @@ base color. Add thresholds and optionally enable **Color interpolation** to
 blend colors between them. Thresholds do not change Zabbix problems or trigger
 state. Unsupported items, missing recent values and non-numeric values are
 **Unknown**. Recent means within Zabbix's configured history period.
+
+In the widget settings, add a threshold, enter its value and select its color
+swatch to open the palette. Choose a color and apply it, then apply the widget
+settings and save the dashboard.
+
+![Threshold color palette in Item grid settings](images/item-threshold-picker.png)
 
 ![Item status grid colored by value thresholds](images/item-thresholds.png)
 
@@ -119,3 +143,8 @@ and the indicator limit. For unexpected Unknown status, check item support,
 recent history and, in threshold mode, numeric value type. For unexpected OK
 status in related-problem mode, check the related-trigger and problem-tag
 filters.
+
+If threshold color pickers fail to open after an upgrade, verify that the
+updated Item status grid module is deployed and refresh the browser. Earlier
+versions did not initialize Zabbix's shared color palette when opening the
+widget settings; the fix initializes it before threshold pickers are used.
