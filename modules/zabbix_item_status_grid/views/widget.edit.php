@@ -1,7 +1,15 @@
 <?php
 
+$groupids_field = new CWidgetFieldMultiSelectGroupView($data['fields']['groupids']);
+
 (new CWidgetFormView($data))
-	->addField(new CWidgetFieldMultiSelectGroupView($data['fields']['groupids']))
+	->addField($groupids_field)
+	->addField((new CWidgetFieldPatternSelectHostView($data['fields']['hosts']))
+		->setFilterPreselect([
+			'id' => $groupids_field->getId(),
+			'accept' => CMultiSelect::FILTER_PRESELECT_ACCEPT_ID,
+			'submit_as' => 'groupid'
+		]))
 	->addField(new CWidgetFieldRadioButtonListView($data['fields']['host_tags_evaltype']))
 	->addField(new CWidgetFieldTagsView($data['fields']['host_tags']))
 	->addField((new CWidgetFieldTextBoxView($data['fields']['item_name']))

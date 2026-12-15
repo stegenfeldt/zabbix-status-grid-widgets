@@ -14,8 +14,8 @@ problems or by their latest numeric values.
 
 1. [Install and enable](../index.md#install) Item status grid.
 2. Edit a dashboard, add a widget, and select **Item status grid**.
-3. Optionally filter by **Host groups**, **Host tags**, **Item name pattern**
-   and **Item tags**.
+3. Optionally filter by **Host groups**, **Host patterns**, **Host tags**,
+   **Item name pattern** and **Item tags**.
 4. Enter comma-separated **Item tag keys (in layer order)**, such as
    `sim-dc,role`, to create nested groups.
 5. Choose **Color by**, configure its options, and choose **On click**.
@@ -23,8 +23,11 @@ problems or by their latest numeric values.
 
 ## Filter and group
 
-Host-tag filtering includes tags inherited from linked templates. The item-name
-pattern matches the entire resolved item name, case-insensitively: `*CPU*`
+**Host patterns** accepts selected hosts and visible host-name patterns; `*`
+matches any number of characters. Multiple patterns match any host satisfying
+one of them. Host patterns, host groups and host tags combine to filter the
+same host. Host-tag filtering includes tags inherited from linked templates.
+The item-name pattern matches the entire resolved item name, case-insensitively: `*CPU*`
 matches names containing `CPU`, while `CPU` matches only that entire name.
 `*` matches any number of characters. Tag conditions use the selected And/Or
 or Or evaluation.

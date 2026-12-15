@@ -15,18 +15,20 @@ templates and trigger items.
 
 1. [Install and enable](../index.md#install) Trigger status grid.
 2. Edit a dashboard, add a widget, and select **Trigger status grid**.
-3. Optionally filter by **Host groups**, **Host tags**, **Trigger name
-   pattern** and **Trigger tags**.
+3. Optionally filter by **Host groups**, **Host patterns**, **Host tags**,
+   **Trigger name pattern** and **Trigger tags**.
 4. Enter comma-separated **Trigger tag keys (in layer order)**, such as
    `sim-dc,role`, to create nested groups.
 5. Configure the remaining options, add the widget, and save the dashboard.
 
 ## Filter and group
 
-Host-tag filtering includes tags inherited from linked templates. A multi-host
-trigger matches when any associated host matches the host-group and host-tag
-filters. **Trigger tags** filter trigger tags only. Tag conditions use the
-selected And/Or or Or evaluation.
+**Host patterns** accepts selected hosts and visible host-name patterns; `*`
+matches any number of characters. Multiple patterns match any host satisfying
+one of them. Host-tag filtering includes tags inherited from linked templates.
+A multi-host trigger matches when any associated host matches the host-group,
+host-pattern and host-tag filters. **Trigger tags** filter trigger tags only.
+Tag conditions use the selected And/Or or Or evaluation.
 
 The name pattern matches the entire stored trigger name, case-insensitively.
 For example, `*memory*` matches names containing `memory`; `memory` matches

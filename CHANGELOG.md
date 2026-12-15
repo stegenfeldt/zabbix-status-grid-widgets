@@ -6,6 +6,10 @@ Notable changes are recorded here. The format follows
 
 ## Unreleased
 
+### Added
+
+- Host selection and wildcard host-name filters in Trigger and Item grids.
+
 ## 1.0.1 - 2026-12-11
 
 ### Added
