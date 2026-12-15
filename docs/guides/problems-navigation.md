@@ -145,7 +145,7 @@ are not a prediction of the number of matching events.
 
 A separate development dashboard, **Status grids - Scalable group Problems
 links** (**457**), has Host, Trigger and Item pages. All three produced the
-same 302-character example URL without host/trigger ID lists. All eleven
+same 302-character example URL without host/trigger ID lists. All
 pre-existing dashboards were compared before/after creation and were
 unchanged. No monitoring objects or problem/tag data were changed.
 No live 8.0 instance was used for this change; its relevant native filter

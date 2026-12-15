@@ -25,17 +25,9 @@
 - 2026-12-15: Where feasible, create a separate demo dashboard for each
   issue's changed setting or behavior, for verification and later screenshots.
   — copilot
-- 2026-12-15: Native Zabbix 7.4/8.0 Problems filters cannot faithfully express
-  arbitrary grid source/tag-group membership. Preserve current navigation;
-  do not replace entity tags with event tags or drop source/display caps.
-  See guides/problems-navigation.md for verified limits and alternatives.
-  Filter-based group navigation remains blocked on a different architecture.
+- 2026-12-15: Use configured host groups and ancestor event-tag equalities
+  for scalable, best-effort group Problems links without compiled entity-ID
+  lists. Preserve compatible problem-tag logic and explain approximation
+  limits and unsupported cases in the UI and guides. Single-indicator and
+  Item History navigation remain unchanged. See guides/problems-navigation.md.
   — copilot
-- 2026-12-15: Superseding the exact-navigation requirement above, the user
-  accepts best-effort event-tag group navigation for scalability. Group
-  Problems links use configured host groups and ancestor tag equalities,
-  with no compiled entity-ID lists. Preserve compatible problem-tag logic;
-  explain unavailable links and approximation limits in the UI and guides.
-  Single-indicator and Item History behavior remain unchanged. Created the
-  separate three-page development preview dashboard 457 without changing
-  the eleven pre-existing dashboards or monitoring objects. — copilot
