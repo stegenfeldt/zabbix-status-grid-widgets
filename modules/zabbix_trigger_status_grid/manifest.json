@@ -4,7 +4,7 @@
   "type": "widget",
   "name": "Trigger status grid",
   "namespace": "ZabbixTriggerStatusGrid",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "author": "stegenfeldt",
   "description": "Hierarchical trigger health grid grouped by trigger tags.",
   "url": "https://stegenfeldt.github.io/zabbix-status-grid-widgets/",

@@ -4,7 +4,7 @@
   "type": "widget",
   "name": "Item status grid",
   "namespace": "ZabbixItemStatusGrid",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "author": "stegenfeldt",
   "description": "Hierarchical item grid with problem or value-based status.",
   "url": "https://stegenfeldt.github.io/zabbix-status-grid-widgets/",
