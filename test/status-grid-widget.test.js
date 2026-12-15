@@ -770,6 +770,32 @@ test('item sorting changes indicator order in grouped and compact views', async 
 	assert.deepEqual(await ids(), ['1', '2']);
 });
 
+test('value sorting renders in both item color modes and keeps missing values last', async () => {
+	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.v3.js')});
+	const items = [
+		{id: '1', name: 'host: ten', sort_value: '10', is_numeric: true, rank: 1},
+		{id: '2', name: 'host: two', sort_value: '2', is_numeric: true, rank: 3},
+		{id: '3', name: 'host: missing', sort_value: null, is_numeric: true, rank: 8},
+		{id: '4', name: 'host: text', sort_value: 'state 2', is_numeric: false, rank: 0}
+	].map((item) => ({...item, status: 'ok', details: '', hostids: [], triggerids: [],
+		tags: [{tag: 'scope', value: 'prod'}]}));
+	await page.evaluate(({settings, items}) => {
+		window.widget = new CWidgetZabbixItemStatusGrid();
+		widget.onInitialize();
+		widget._body = document.querySelector('.widget-body');
+		widget._lastResponse = {hosts: items, settings};
+		widget._render(widget._lastResponse);
+	}, {settings: {...settings, mode: 0, click_action: 2, tag_keys: 'scope', sort_order: 3}, items});
+	const ids = () => page.locator('.sg-indicator').evaluateAll((elements) =>
+		elements.map((element) => element.dataset.itemid));
+	assert.deepEqual(await ids(), ['2', '1', '4', '3']);
+	await page.evaluate(() => {
+		Object.assign(widget._lastResponse.settings, {sort_order: 4, mode: 1, thresholds: [], compact_view: true});
+		widget._render(widget._lastResponse);
+	});
+	assert.deepEqual(await ids(), ['1', '2', '4', '3']);
+});
+
 test('item click actions work independently of color mode', async () => {
 	await page.addScriptTag({path: path.join(itemModulePath, 'assets/js/class.item.v3.js')});
 	const items = [{id: '101', name: 'one: CPU', hostids: ['11'], triggerids: ['201'],

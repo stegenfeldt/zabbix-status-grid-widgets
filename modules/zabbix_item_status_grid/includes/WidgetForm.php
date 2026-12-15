@@ -25,6 +25,8 @@ class WidgetForm extends CWidgetForm {
 	public const SORT_STATUS = 0;
 	public const SORT_NAME_ASC = 1;
 	public const SORT_NAME_DESC = 2;
+	public const SORT_VALUE_ASC = 3;
+	public const SORT_VALUE_DESC = 4;
 
 	protected function normalizeValues(array $values): array {
 		if (!array_key_exists('click_action', $values)) {
@@ -78,7 +80,9 @@ class WidgetForm extends CWidgetForm {
 			->addField((new CWidgetFieldRadioButtonList('sort_order', _('Sort indicators'), [
 				self::SORT_STATUS => _('Status (highest first)'),
 				self::SORT_NAME_ASC => _('Item name (ascending)'),
-				self::SORT_NAME_DESC => _('Item name (descending)')
+				self::SORT_NAME_DESC => _('Item name (descending)'),
+				self::SORT_VALUE_ASC => _('Value (ascending)'),
+				self::SORT_VALUE_DESC => _('Value (descending)')
 			]))->setDefault(self::SORT_STATUS))
 			->addField((new CWidgetFieldCheckBox('compact_view', _('Compact view')))->setDefault(0))
 			->addField((new CWidgetFieldCheckBox('show_counts', _('Show item counts')))->setDefault(0))
