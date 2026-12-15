@@ -202,7 +202,7 @@
 }
 
 .sg-host-list-virtual {
-	height: 232px;
+	height: min(232px, var(--sg-virtual-height, 232px));
 	overflow: auto;
 	overscroll-behavior: contain;
 }

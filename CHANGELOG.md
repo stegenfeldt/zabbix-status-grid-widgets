@@ -17,6 +17,7 @@ Notable changes are recorded here. The format follows
 ### Fixed
 
 - Expand group cards to fill the available widget height.
+- Avoid unnecessary empty height in virtualized indicator lists.
 - Item threshold color pickers initialize Zabbix's shared palette when the
   widget settings open, rather than depending on a previously opened picker.
 
