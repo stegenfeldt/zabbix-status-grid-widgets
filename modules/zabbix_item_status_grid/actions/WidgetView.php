@@ -75,7 +75,8 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$params['groupids'] = getSubGroups($fields['groupids']);
 		}
 		$has_hosts = true;
-		if (!empty($fields['host_tags']) || $maintenance === StatusGridMaintenance::HIDE) {
+		if (!empty($fields['host_tags']) || !empty($fields['hosts'])
+				|| $maintenance === StatusGridMaintenance::HIDE) {
 			$host_params = [
 				'output' => ['hostid'],
 				'groupids' => $params['groupids'] ?? null,
@@ -83,7 +84,11 @@ class WidgetView extends CControllerDashboardWidgetView {
 				'with_items' => true,
 				'evaltype' => (int) ($fields['host_tags_evaltype'] ?? TAG_EVAL_TYPE_AND_OR),
 				'tags' => ($fields['host_tags'] ?? []) ?: null,
-				'inheritedTags' => true
+				'inheritedTags' => true,
+				'search' => ['name' => in_array('*', $fields['hosts'] ?? [], true)
+					? null : (($fields['hosts'] ?? []) ?: null)],
+				'searchByAny' => true,
+				'searchWildcardsEnabled' => true
 			];
 			if ($maintenance === StatusGridMaintenance::HIDE) {
 				$host_params['filter'] = ['maintenance_status' => HOST_MAINTENANCE_STATUS_OFF];

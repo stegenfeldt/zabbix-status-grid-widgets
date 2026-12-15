@@ -29,6 +29,154 @@ async function until(check, timeout = 90000) {
 	throw new Error('Timed out waiting for Zabbix fixture');
 }
 
+test('host patterns filter Item and Trigger grids before the source limit', {
+	skip: !baseUrl || !token || !user || !password,
+	timeout: 120000
+}, async () => {
+	const suffix = `${Date.now()}${Math.floor(Math.random() * 100000)}`;
+	const prefix = `grid-host-filter-${suffix}`;
+	const names = [`${prefix}-alpha`, `${prefix}-beta`, `${prefix}-gamma`];
+	const created = {};
+	let browser;
+	try {
+		created.group = (await api('hostgroup.create', {name: prefix})).groupids[0];
+		created.hosts = (await api('host.create', names.map((host, index) => ({
+			host, groups: [{groupid: created.group}],
+			tags: [{tag: 'grid-filter-role', value: index === 1 ? 'other' : 'matching'}]
+		})))).hostids;
+		created.items = (await api('item.create', created.hosts.map((hostid) => ({
+			hostid, name: prefix, key_: `grid.filter.${suffix}`, type: 2, value_type: 3
+		})))).itemids;
+		created.triggers = (await api('trigger.create', [
+			...names.map((host, index) => ({
+				description: `${prefix}-${index}`, expression: `last(/${host}/grid.filter.${suffix})>0`
+			})),
+			{description: `${prefix}-multi`, expression: names.slice(0, 2).map((host) =>
+				`last(/${host}/grid.filter.${suffix})>0`).join(' and ')}
+		])).triggerids;
+		const cases = [
+			['Empty', [], [], [0, 1, 2], [0, 1, 2, 3]],
+			['Exact', [names[1]], [], [1], [1, 3]],
+			['Wildcard', [`${prefix}-a*`], [], [0], [0, 3]],
+			['Multiple', [names[0], names[2]], [], [0, 2], [0, 2, 3]],
+			['Any', ['*', names[0]], [], [0, 1, 2], [0, 1, 2, 3]],
+			['Default maintenance', [names[1]], [], [1], [1, 3]],
+			['None', [`${prefix}-missing*`], [], [], []],
+			['Intersection', [names[1]], [
+				{type: 1, name: 'host_tags.0.tag', value: 'grid-filter-role'},
+				{type: 0, name: 'host_tags.0.operator', value: 1},
+				{type: 1, name: 'host_tags.0.value', value: 'matching'}
+			], [], []]
+		];
+		const widgets = ['item', 'trigger'].flatMap((kind) => cases.map(([name, patterns, extra]) => ({
+			type: `zabbix_${kind}_status_grid`, name: `${kind} ${name}`,
+			fields: [
+				{type: 2, name: 'groupids.0', value: created.group},
+				...(name === 'Default maintenance' ? [] : [{type: 0, name: 'maintenance', value: 2}]),
+				{type: 1, name: kind === 'item' ? 'item_name' : 'trigger_name', value: `${prefix}*`},
+				...patterns.map((value, index) => ({type: 1, name: `hosts.${index}`, value})),
+				...extra
+			]
+		})));
+		widgets.push({type: 'zabbix_item_status_grid', name: 'item Limit', fields: [
+			{type: 2, name: 'groupids.0', value: created.group},
+			{type: 1, name: 'item_name', value: `${prefix}*`},
+			{type: 1, name: 'hosts.0', value: names[2]},
+			{type: 0, name: 'max_hosts', value: 1}
+		]});
+		widgets.push({type: 'zabbix_trigger_status_grid', name: 'trigger Limit', fields: [
+			{type: 2, name: 'groupids.0', value: created.group},
+			{type: 1, name: 'trigger_name', value: `${prefix}*`},
+			{type: 1, name: 'hosts.0', value: names[2]},
+			{type: 0, name: 'max_hosts', value: 1}
+		]});
+		created.dashboard = (await api('dashboard.create', {
+			name: prefix, pages: [{widgets: widgets.map((widget, index) => ({
+				...widget, x: (index % 3) * 24, y: Math.floor(index / 3) * 7, width: 24, height: 7
+			}))}]
+		})).dashboardids[0];
+		browser = await chromium.launch({headless: true});
+		const page = await browser.newPage({viewport: {width: 1600, height: 1000}});
+		const responses = new Map();
+		const errors = [];
+		page.on('pageerror', (error) => errors.push(error.message));
+		page.on('response', (response) => {
+			if (/widget\.zabbix_(?:item|trigger)_status_grid\.view/.test(response.url())) {
+				response.json().then((data) => responses.set(data.name, data), (error) => errors.push(error.message));
+			}
+		});
+		await page.goto(baseUrl);
+		await page.locator('[name=name]').fill(user);
+		await page.locator('[name=password]').fill(password);
+		await page.locator('[name=enter]').click();
+		await page.goto(new URL(`zabbix.php?action=dashboard.view&dashboardid=${created.dashboard}`, baseUrl).href);
+		await until(() => responses.size === widgets.length, 30000);
+		for (const [name, , , itemIndexes, triggerIndexes] of cases) {
+			for (const [kind, indexes, ids] of [
+				['item', itemIndexes, created.items], ['trigger', triggerIndexes, created.triggers]
+			]) {
+				assert.deepEqual(responses.get(`${kind} ${name}`).hosts.map((entry) => entry.id).sort(),
+					indexes.map((index) => ids[index]).sort(), `${kind} ${name}`);
+			}
+		}
+		assert.deepEqual(responses.get('item Limit').hosts.map((entry) => entry.id), [created.items[2]]);
+		assert.equal(responses.get('item Limit').source_truncated, false);
+		assert.deepEqual(responses.get('trigger Limit').hosts.map((entry) => entry.id), [created.triggers[2]]);
+		assert.equal(responses.get('trigger Limit').source_truncated, false);
+		assert.deepEqual(errors, []);
+
+		await page.getByRole('button', {name: 'Edit dashboard'}).click();
+		for (const kind of ['item', 'trigger']) {
+			const widget = page.locator('.dashboard-grid-widget')
+				.filter({has: page.getByText(`${kind} Wildcard`, {exact: true})});
+			await widget.getByRole('button', {name: 'Edit widget settings'}).click();
+			const dialog = page.getByRole('dialog');
+			await dialog.locator('[name="hosts[]"]').first().waitFor({state: 'attached'});
+			assert.deepEqual(await dialog.locator('[name="hosts[]"]').evaluateAll((fields) =>
+				fields.map((field) => field.value)), [`${prefix}-a*`]);
+			assert.equal(await dialog.getByRole('button', {name: 'Select'}).count() >= 1, true);
+			const input = dialog.getByPlaceholder('patterns');
+			const addedPattern = kind === 'item' ? names[2] : `${prefix}-g*`;
+			await input.click();
+			await input.pressSequentially(addedPattern);
+			await page.locator('.multiselect-suggest li[data-id]').filter({hasText: addedPattern}).first().click();
+			assert.deepEqual((await dialog.locator('[name="hosts[]"]').evaluateAll((fields) =>
+				fields.map((field) => field.value))).sort(), [`${prefix}-a*`, addedPattern].sort());
+			const updatedResponse = page.waitForResponse((response) =>
+				response.url().includes(`widget.zabbix_${kind}_status_grid.view`));
+			await dialog.getByRole('button', {name: 'Apply'}).click();
+			const updated = await (await updatedResponse).json();
+			const ids = kind === 'item'
+				? [created.items[0], created.items[2]]
+				: [created.triggers[0], created.triggers[2], created.triggers[3]];
+			assert.deepEqual(updated.hosts.map((entry) => entry.id).sort(), ids.sort());
+		}
+		await page.getByRole('button', {name: 'Save changes'}).click();
+		await page.getByRole('button', {name: 'Edit dashboard'}).waitFor();
+		const saved = await api('dashboard.get', {dashboardids: [created.dashboard], selectPages: 'extend'});
+		for (const kind of ['item', 'trigger']) {
+			const fields = saved[0].pages[0].widgets.find((widget) => widget.name === `${kind} Wildcard`).fields;
+			assert.deepEqual(fields.filter((field) => /^hosts\.\d+$/.test(field.name))
+				.map((field) => field.value).sort(),
+				[`${prefix}-a*`, kind === 'item' ? names[2] : `${prefix}-g*`].sort());
+		}
+	}
+	finally {
+		if (browser) {
+			await browser.close();
+		}
+		if (created.dashboard) {
+			await api('dashboard.delete', [created.dashboard]);
+		}
+		if (created.hosts) {
+			await api('host.delete', created.hosts);
+		}
+		if (created.group) {
+			await api('hostgroup.delete', [created.group]);
+		}
+	}
+});
+
 test('maintenance and manual suppression apply across all grids', {
 	skip: !baseUrl || !token || !user || !password,
 	timeout: 360000

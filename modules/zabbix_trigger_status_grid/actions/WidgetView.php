@@ -63,15 +63,19 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$params['groupids'] = getSubGroups($fields['groupids']);
 		}
 		$has_matching_hosts = true;
-		if (!empty($fields['host_tags'])) {
+		if (!empty($fields['host_tags']) || !empty($fields['hosts'])) {
 			$matching_hosts = API::Host()->get([
 				'output' => ['hostid'],
 				'groupids' => $params['groupids'] ?? null,
 				'monitored_hosts' => true,
 				'with_monitored_triggers' => true,
 				'evaltype' => (int) ($fields['host_tags_evaltype'] ?? TAG_EVAL_TYPE_AND_OR),
-				'tags' => $fields['host_tags'],
-				'inheritedTags' => true
+				'tags' => ($fields['host_tags'] ?? []) ?: null,
+				'inheritedTags' => true,
+				'search' => ['name' => in_array('*', $fields['hosts'] ?? [], true)
+					? null : (($fields['hosts'] ?? []) ?: null)],
+				'searchByAny' => true,
+				'searchWildcardsEnabled' => true
 			]);
 			$has_matching_hosts = (bool) $matching_hosts;
 			if ($has_matching_hosts) {
@@ -89,7 +93,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 
 		if ($has_matching_hosts && $maintenance === StatusGridMaintenance::HIDE) {
 			if (isset($params['groupids']) || isset($params['hostids'])) {
-				// Group/tag matching and a non-maintenance host may refer to different hosts.
+				// A matching host and a non-maintenance host may be different hosts.
 				$candidate_params = $params;
 				$candidate_params['output'] = ['triggerid'];
 				unset($candidate_params['limit'], $candidate_params['selectTags'], $candidate_params['selectHosts'],

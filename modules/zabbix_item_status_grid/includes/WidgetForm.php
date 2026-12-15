@@ -8,6 +8,7 @@ use Zabbix\Widgets\Fields\CWidgetFieldCheckBox;
 use Zabbix\Widgets\Fields\CWidgetFieldColor;
 use Zabbix\Widgets\Fields\CWidgetFieldIntegerBox;
 use Zabbix\Widgets\Fields\CWidgetFieldMultiSelectGroup;
+use Zabbix\Widgets\Fields\CWidgetFieldPatternSelectHost;
 use Zabbix\Widgets\Fields\CWidgetFieldRadioButtonList;
 use Zabbix\Widgets\Fields\CWidgetFieldSelect;
 use Zabbix\Widgets\Fields\CWidgetFieldTags;
@@ -36,6 +37,7 @@ class WidgetForm extends CWidgetForm {
 	public function addFields(): self {
 		return $this
 			->addField(new CWidgetFieldMultiSelectGroup('groupids', _('Host groups')))
+			->addField(new CWidgetFieldPatternSelectHost('hosts', _('Host patterns')))
 			->addField((new CWidgetFieldRadioButtonList('host_tags_evaltype', _('Host tags'), [
 				TAG_EVAL_TYPE_AND_OR => _('And/Or'), TAG_EVAL_TYPE_OR => _('Or')
 			]))->setDefault(TAG_EVAL_TYPE_AND_OR))
