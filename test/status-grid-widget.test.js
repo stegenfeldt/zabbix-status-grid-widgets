@@ -112,6 +112,78 @@ test('caps columns at the number of groups and responds to widget width', async 
 	assert.equal(await columns(), 1);
 });
 
+test('group cards fill available height evenly, including nested groups', async () => {
+	await page.locator('.widget-body').evaluate((el) => {
+		el.style.height = '600px';
+		el.style.overflowY = 'auto';
+	});
+
+	for (const [showCounts, selectedHosts] of [
+		[false, hosts.slice(0, 1)],
+		[true, hosts],
+		[false, hosts]
+	]) {
+		await render({show_counts: showCounts}, selectedHosts);
+		const layout = await page.evaluate(() => {
+			const rect = (el) => el.getBoundingClientRect().toJSON();
+			const root = document.querySelector('.sg-root-group');
+			const groups = [...root.querySelectorAll(':scope > .sg-group')];
+			return {
+				root: rect(root),
+				heading: root.querySelector(':scope > .sg-group-heading')
+					? rect(root.querySelector(':scope > .sg-group-heading')) : null,
+				groups: groups.map((group) => ({
+					rect: rect(group),
+					child: rect(group.querySelector(':scope > .sg-group'))
+				})),
+				summary: rect(document.querySelector('.sg-summary'))
+			};
+		});
+		assert.ok(layout.root.height > 450);
+		assert.ok(!layout.heading || layout.heading.height < 40);
+		assert.ok(layout.summary.top >= layout.root.bottom);
+		assert.ok(Math.abs(layout.groups[0].rect.left - layout.root.left) < 1);
+		assert.ok(Math.abs(layout.groups.at(-1).rect.right - layout.root.right) < 1);
+		for (const group of layout.groups) {
+			assert.ok(Math.abs(group.rect.bottom - layout.root.bottom) < 1);
+			assert.ok(Math.abs(group.child.bottom - (group.rect.bottom - 11)) < 1);
+		}
+		if (layout.groups.length === 2) {
+			assert.ok(Math.abs(layout.groups[0].rect.width - layout.groups[1].rect.width) < 1);
+			assert.ok(Math.abs(layout.groups[0].rect.height - layout.groups[1].rect.height) < 1);
+		}
+	}
+});
+
+test('group rows fill available height and remain scrollable when content exceeds it', async () => {
+	const selectedHosts = Array.from({length: 4}, (_, index) => ({
+		id: String(index), name: `host ${index}`, severity: null,
+		tags: [{tag: 'sim-dc', value: String(index)}]
+	}));
+	await page.locator('.widget-body').evaluate((el) => {
+		el.style.width = '400px';
+		el.style.height = '600px';
+		el.style.overflowY = 'auto';
+	});
+	await render({tag_keys: 'sim-dc'}, selectedHosts);
+	const groups = page.locator('.sg-root-group > .sg-group');
+	const heights = await groups.evaluateAll((elements) =>
+		elements.map((element) => element.getBoundingClientRect().height));
+	assert.equal(heights.length, 4);
+	assert.ok(heights.every((height) => Math.abs(height - heights[0]) < 1));
+	const rootBox = await page.locator('.sg-root-group').boundingBox();
+	const lastBox = await groups.last().boundingBox();
+	assert.ok(Math.abs(lastBox.y + lastBox.height - (rootBox.y + rootBox.height)) < 1);
+	assert.ok(rootBox.height > 450);
+
+	await page.locator('.widget-body').evaluate((el) => { el.style.height = '130px'; });
+	await page.locator('.sg-summary').scrollIntoViewIfNeeded();
+	assert.equal(await page.locator('.sg-indicator').count(), 4);
+	const summaryBox = await page.locator('.sg-summary').boundingBox();
+	const lastAfterResize = await groups.last().boundingBox();
+	assert.ok(summaryBox.y >= lastAfterResize.y + lastAfterResize.height);
+});
+
 test('shows tag names only when enabled, including nested groups', async () => {
 	await render();
 	assert.equal(await page.locator('.sg-group[data-level="0"] > .sg-group-heading').first().innerText(), '1');

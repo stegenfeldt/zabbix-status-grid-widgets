@@ -205,6 +205,7 @@ var CWidgetZabbixStatusGrid = globalThis.CWidgetZabbixStatusGrid || class CWidge
 		}
 
 		if (heading.childElementCount > 0) {
+			section.classList.add('sg-group-has-heading');
 			section.appendChild(heading);
 		}
 

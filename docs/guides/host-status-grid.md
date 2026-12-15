@@ -72,7 +72,7 @@ Use **Show legend**, **Show host counts** and **Show tag names in group
 headings** as needed. Advanced options control pattern overlays, square or
 circle shape, indicator size (4–128 pixels, default 24), OK color (default
 `#9CCC65`) and maximum columns (1–8, default 4). Columns adapt to available
-width.
+width, and group cards expand to fill available height.
 
 If hosts are missing, check viewer permissions, host groups, grouping tags and
 the source limit. If a host appears OK unexpectedly, check the problem-tag
