@@ -27,6 +27,7 @@ class WidgetView extends CControllerDashboardWidgetView {
 		$limit = max(1, min(999999, (int) ($fields['max_hosts']
 			?? CSettingsHelper::get(CSettingsHelper::SEARCH_LIMIT))));
 		$settings = [
+			'groupids' => array_values($fields['groupids'] ?? []),
 			'tag_keys' => (string) ($fields['tag_keys'] ?? ''),
 			'show_tag_names' => !empty($fields['show_tag_names']),
 			'problem_tags' => array_values($fields['problem_tags'] ?? []),

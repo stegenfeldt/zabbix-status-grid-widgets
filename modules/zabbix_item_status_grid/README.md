@@ -31,16 +31,20 @@ over OK or the base color.
 
 Choose **On click** to open filtered Problems, open item History, or Select only.
 This choice is independent of the coloring mode. History opens Graph for
-numeric items, or Values for non-numeric items and mixed groups. Problems links
-use the related trigger and problem tag filters and require related triggers;
-without them, clicking an indicator only selects it. Large card links can
-exceed URL-length limits. Indicator selection publishes the item and its host
-as dashboard data sources.
+numeric items, or Values for non-numeric items and mixed groups. Indicator
+Problems links use related triggers and problem tag filters; without related
+triggers, clicking an indicator only selects it. Group Problems links instead
+use host groups and ancestor grouping tags as native event-tag filters,
+without trigger-ID lists. This is approximate: other source filters, grouping
+rules and caps are not applied. Compatible problem filters are retained;
+missing-tag and incompatible-filter headings explain why they have no link.
+History card links still use item IDs and can exceed URL-length limits.
+Indicator selection publishes the item and its host as dashboard data sources.
 
 When creating dashboards through the API, give the Item grid widget a
 `reference` field so other widgets can use it as an item or host source.
 
-Existing widgets retain their navigation behavior: disabled navigation becomes
+Existing widgets retain their On click choice: disabled navigation becomes
 Select only; otherwise related-problem widgets open Problems and threshold
 widgets open History.
 

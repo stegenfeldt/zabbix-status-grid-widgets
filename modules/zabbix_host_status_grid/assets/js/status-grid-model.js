@@ -219,13 +219,48 @@
 		return ids;
 	}
 
+	function groupProblemFilter(path, problemTags = [], evaltype = 0) {
+		if (!path.length || path.some(({value}) => value === '' || value === '(Unspecified)')) {
+			return {reason: 'unspecified'};
+		}
+		const groupTags = path.map(({tag, value}) => ({tag, value, operator: 1}));
+		let tags = problemTags.map(({tag = '', value = '', operator = 0}) => ({
+			tag, value, operator: Number(operator)
+		})).filter(({tag, value}) => tag !== '' || value !== '');
+		const implies = (group, filter) => group.tag === filter.tag
+			&& (filter.operator === 4 || (filter.operator === 0 && filter.value === '')
+				|| (filter.operator === 1 && group.value === filter.value));
+
+		if (Number(evaltype) === 2 && new Set(tags.map(({tag}) => tag)).size > 1) {
+			if (!groupTags.some((group) => tags.some((filter) => implies(group, filter)))) {
+				return {reason: 'logic'};
+			}
+			tags = [];
+		}
+		else if (![0, 2].includes(Number(evaltype))) {
+			return {reason: 'logic'};
+		}
+
+		for (const group of groupTags) {
+			const sameName = tags.filter(({tag}) => tag === group.tag);
+			// Native And/Or ORs same-name predicates; appending an equality can widen that clause.
+			if (sameName.length && !sameName.some((filter) => implies(group, filter))) {
+				return {reason: 'overlap'};
+			}
+			tags = tags.filter(({tag}) => tag !== group.tag);
+		}
+
+		return {tags: [...tags, ...groupTags], evaltype: 0};
+	}
+
 	const model = {
 		normalizeTagKeys,
 		buildTree,
 		countIndicators,
 		highestSeverity,
 		limitTree,
-		countUniqueHosts
+		countUniqueHosts,
+		groupProblemFilter
 	};
 
 	if (typeof module !== 'undefined' && module.exports) {

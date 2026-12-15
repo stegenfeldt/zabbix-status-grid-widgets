@@ -26,9 +26,13 @@ truncates results.
 Indicator size defaults to 24 pixels and OK color to `#9CCC65`. Existing
 widgets without explicit values adopt these defaults; saved overrides remain.
 
-Click an indicator or card to open Problems filtered to the displayed triggers
-and configured problem tags. Disable navigation to select without opening
-Problems. Large cards may exceed the frontend URL-length limit.
+Click an indicator to open Problems for that trigger and configured problem
+tags. Group cards instead use configured host groups and ancestor grouping
+tags as native event-tag filters, without trigger-ID lists. This is explicitly
+approximate: other source filters, grouping rules and caps are not applied,
+and entity tags need not match event tags. Compatible problem filters are
+preserved. Missing-tag or incompatible-filter headings explain why they have
+no link. Disable navigation to select without opening Problems.
 
 Selection publishes the first associated host as `_hostid` and all associated
 hosts as `_hostids`; Zabbix does not provide a trigger dashboard output type.
