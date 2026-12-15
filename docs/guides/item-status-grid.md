@@ -32,6 +32,12 @@ matches names containing `CPU`, while `CPU` matches only that entire name.
 `*` matches any number of characters. Tag conditions use the selected And/Or
 or Or evaluation.
 
+Enable **Hide items without recent data** to exclude items without a value
+within Zabbix's configured history period. This also hides items with related
+problems when they have no recent value. Items with recent non-numeric values
+or unsupported status are not excluded solely for those reasons. The option
+defaults to off and applies before **Maximum indicators**.
+
 Grouping uses item tags and, by default, host and linked-template tags. Disable
 **Include host and template tags in grouping** to use only item tags. Items
 missing a grouping tag are hidden unless **Show items with missing tags** is

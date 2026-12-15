@@ -16,6 +16,8 @@ $groupids_field = new CWidgetFieldMultiSelectGroupView($data['fields']['groupids
 		->setFieldHint(makeHelpIcon(_('Matches the entire resolved item name, case-insensitively. Use * for any characters.'))))
 	->addField(new CWidgetFieldRadioButtonListView($data['fields']['item_tags_evaltype']))
 	->addField(new CWidgetFieldTagsView($data['fields']['item_tags']))
+	->addField((new CWidgetFieldCheckBoxView($data['fields']['hide_no_data']))
+		->setFieldHint(makeHelpIcon(_('Hides items without a value in Zabbix\'s history period, even if they have related problems.'))))
 	->addField(new CWidgetFieldTextBoxView($data['fields']['tag_keys']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['include_inherited_tags']))
 	->addField(new CWidgetFieldCheckBoxView($data['fields']['show_tag_names']))

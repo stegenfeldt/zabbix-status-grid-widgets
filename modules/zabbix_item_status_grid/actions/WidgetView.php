@@ -105,10 +105,52 @@ class WidgetView extends CControllerDashboardWidgetView {
 			$params['search'] = ['name_resolved' => $item_name];
 			$params['searchWildcardsEnabled'] = true;
 		}
-		$items = $has_hosts ? API::Item()->get($params) : [];
-		$source_truncated = count($items) > $limit;
-		if ($source_truncated) {
-			$items = array_slice($items, 0, $limit, true);
+		$history_period = timeUnitToSeconds(CSettingsHelper::get(CSettingsHelper::HISTORY_PERIOD));
+		$history = [];
+		if ($has_hosts && !empty($fields['hide_no_data'])) {
+			$candidate_params = $params;
+			$candidate_params['output'] = ['itemid', 'value_type'];
+			unset($candidate_params['selectHosts'], $candidate_params['selectTags'], $candidate_params['selectValueMap']);
+			$eligible = [];
+			$last_checked = null;
+			$fetch_limit = max(250, $limit + 1);
+			// Item.get has no offset; grow the sorted prefix without rechecking history.
+			do {
+				$candidate_params['limit'] = $fetch_limit;
+				$candidates = array_values(API::Item()->get($candidate_params));
+				$unchecked = array_values(array_filter($candidates, static fn($candidate) =>
+					$last_checked === null || bccomp($candidate['itemid'], $last_checked) > 0
+				));
+				foreach (array_chunk($unchecked, 250) as $batch) {
+					$last_checked = end($batch)['itemid'];
+					$batch_history = Manager::History()->getLastValues($batch, 1, $history_period);
+					foreach ($batch as $candidate) {
+						$id = $candidate['itemid'];
+						if (isset($batch_history[$id][0])) {
+							$eligible[] = $id;
+							$history[$id] = $batch_history[$id];
+							if (count($eligible) > $limit) {
+								break 2;
+							}
+						}
+					}
+				}
+				if (count($eligible) > $limit || count($candidates) < $fetch_limit || $fetch_limit >= PHP_INT_MAX / 2) {
+					break;
+				}
+				$fetch_limit *= 2;
+			} while (true);
+			$source_truncated = count($eligible) > $limit;
+			$params['itemids'] = array_slice($eligible, 0, $limit);
+			$items = $params['itemids'] ? API::Item()->get($params) : [];
+		}
+		else {
+			$items = $has_hosts ? API::Item()->get($params) : [];
+			$source_truncated = count($items) > $limit;
+			if ($source_truncated) {
+				$items = array_slice($items, 0, $limit, true);
+			}
+			$history = $items ? Manager::History()->getLastValues(array_values($items), 1, $history_period) : [];
 		}
 
 		$hosts = [];
@@ -169,8 +211,6 @@ class WidgetView extends CControllerDashboardWidgetView {
 			}
 		}
 
-		$history = $items ? Manager::History()->getLastValues(array_values($items), 1,
-			timeUnitToSeconds(CSettingsHelper::get(CSettingsHelper::HISTORY_PERIOD))) : [];
 		$hover = (string) ($fields['hover_text'] ?? '{HOST.NAME}: {ITEM.NAME}');
 		foreach ($items as &$item) {
 			$item['hover_text'] = $hover;
