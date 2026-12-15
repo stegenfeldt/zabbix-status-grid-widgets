@@ -21,6 +21,12 @@ templates and trigger items.
    `sim-dc,role`, to create nested groups.
 5. Configure the remaining options, add the widget, and save the dashboard.
 
+The dialog has five expandable sections, open initially: **Data selection**
+for host and trigger filters; **Status and colors** for problem filters,
+maintenance and OK color; **Grouping and sorting** for tag layers and grouping
+options; **Display** for layout and appearance; and **Interaction and limits**
+for click behavior, hover text and the source limit.
+
 ## Filter and group
 
 **Host patterns** accepts selected hosts and visible host-name patterns; `*`
@@ -52,9 +58,10 @@ precedence. Existing widgets adopt these defaults.
 Triggers missing a grouping tag are hidden unless **Show triggers with
 missing tags** is enabled. Multiple values use the first sorted value unless
 **Show triggers in every matching tag value** is enabled. Grouping does not
-filter the source: **Maximum indicators** applies before grouping and defaults
-to Zabbix's **Limit for search and filter results**. Narrow the source filters
-or raise the limit if the widget warns that results were truncated.
+filter the source: **Maximum indicators**, under **Interaction and limits**,
+applies before grouping and defaults to Zabbix's **Limit for search and filter
+results**. Narrow the source filters or raise the limit if the widget warns
+that results were truncated.
 
 Enable **Compact view** to combine indicators into one grid without group
 cards, headings or rollups. It works best with a single group. Grouping
@@ -85,11 +92,11 @@ selected.
 
 ## Appearance and troubleshooting
 
-Show counts, tag names and the legend as needed. Under **Advanced
-configuration**, adjust pattern overlays, shape, indicator size (4–128 pixels,
-default 24), OK color (default `#9CCC65`) and maximum columns (1–8, default
-4). Columns adapt to available width, and group cards expand to fill available
-height.
+Show counts, tag names and the legend as needed. Under **Display**, adjust
+pattern overlays, shape, indicator size (4–128 pixels, default 24) and maximum
+columns (1–8, default 4). Set the OK color (default `#9CCC65`) in **Status and
+colors**. Columns adapt to available width, and group cards expand to fill
+available height.
 
 Large indicator lists no longer reserve a fixed height when their rows need
 less space. Larger widgets still fill available height; scroll when content

@@ -14,10 +14,17 @@ Notable changes are recorded here. The format follows
   status-first remains the default.
 - Host selection and wildcard host-name filters in Trigger and Item grids.
 
+### Changed
+
+- Organize each grid's configuration into expandable sections and place Item
+  value thresholds beside the color mode. Existing saved settings are retained.
+
 ### Fixed
 
 - Expand group cards to fill the available widget height.
 - Avoid unnecessary empty height in virtualized indicator lists.
+- Expand virtualized group lists into available space and reflow indicators
+  when their size or the widget dimensions change.
 - Item threshold color pickers initialize Zabbix's shared palette when the
   widget settings open, rather than depending on a previously opened picker.
 

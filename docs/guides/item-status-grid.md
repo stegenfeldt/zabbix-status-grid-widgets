@@ -21,6 +21,12 @@ problems or by their latest numeric values.
 5. Choose **Color by**, configure its options, and choose **On click**.
 6. Add the widget and save the dashboard.
 
+The dialog has five expandable sections, open initially: **Data selection**
+for host and item filters; **Status and colors** for color mode, thresholds,
+problem filters, maintenance and base color; **Grouping and sorting** for tag
+layers and item order; **Display** for layout and appearance; and
+**Interaction and limits** for click behavior, hover text and the source limit.
+
 ## Filter and group
 
 **Host patterns** accepts selected hosts and visible host-name patterns; `*`
@@ -44,8 +50,8 @@ missing a grouping tag are hidden unless **Show items with missing tags** is
 enabled. Multiple values use the first sorted value unless **Show items in
 every matching tag value** is enabled.
 
-Grouping is not a source filter. **Maximum indicators**, under **Advanced
-configuration**, limits source items before grouping and defaults to Zabbix's
+Grouping is not a source filter. **Maximum indicators**, under **Interaction
+and limits**, limits source items before grouping and defaults to Zabbix's
 **Limit for search and filter results**. Narrow the source filters or raise
 the limit if the widget warns that results were truncated.
 
@@ -97,9 +103,10 @@ blend colors between them. Thresholds do not change Zabbix problems or trigger
 state. Unsupported items, missing recent values and non-numeric values are
 **Unknown**. Recent means within Zabbix's configured history period.
 
-In the widget settings, add a threshold, enter its value and select its color
-swatch to open the palette. Choose a color and apply it, then apply the widget
-settings and save the dashboard.
+Under **Status and colors**, select **Color by → Value thresholds**. Add a
+threshold, enter its value and select its color swatch to open the palette.
+Choose a color and apply it, then apply the widget settings and save the
+dashboard.
 
 ![Threshold color palette in Item grid settings](images/item-threshold-picker.png)
 
@@ -132,11 +139,11 @@ excluded from widget status.
 
 ## Appearance and troubleshooting
 
-Show counts, tag names and the legend as needed. Advanced options control
-**Hover text**, pattern overlays, shape, indicator size (4–128 pixels, default
-24), OK/base color (default `#9CCC65`) and maximum columns (1–8, default 4).
-Columns adapt to available width, and group cards expand to fill available
-height.
+Show counts, tag names and the legend as needed. **Display** controls pattern
+overlays, shape, indicator size (4–128 pixels, default 24) and maximum columns
+(1–8, default 4). Set the OK/base color (default `#9CCC65`) in **Status and
+colors** and **Hover text** in **Interaction and limits**. Columns adapt to
+available width, and group cards expand to fill available height.
 
 Large indicator lists no longer reserve a fixed height when their rows need
 less space. Larger widgets still fill available height; scroll when content

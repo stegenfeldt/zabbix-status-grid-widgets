@@ -630,6 +630,155 @@ test('indicator sizes reflow without overlap in normal and virtualized lists', a
 	}
 });
 
+test('virtualized groups fill available height after indicator size and widget changes', async () => {
+	const selectedHosts = Array.from({length: 93}, (_, index) => ({
+		id: String(index + 1), name: `host-${index + 1}`, severity: null,
+		tags: [{tag: 'site', value: 'A'}, {tag: 'rack', value: '1'}]
+	}));
+	await page.locator('.widget-body').evaluate(el => {
+		el.style.width = '700px';
+		el.style.height = '650px';
+		el.style.overflowY = 'auto';
+	});
+
+	for (const compact of [false, true]) {
+		await render({tag_keys: 'site', compact_view: compact, show_legend: false, size: 24}, selectedHosts);
+		await page.locator('.sg-host-list-virtual .sg-indicator').first().waitFor();
+		await page.evaluate(() => {
+			widget._lastResponse.settings.size = 48;
+			widget._render(widget._lastResponse);
+		});
+		const list = page.locator('.sg-host-list-virtual');
+		await list.locator('.sg-indicator').first().waitFor();
+		const large = await list.evaluate(el => ({
+			height: el.clientHeight, width: el.clientWidth,
+			columns: getComputedStyle(el).gridTemplateColumns.split(' ').length,
+			size: el.querySelector('.sg-indicator').getBoundingClientRect().width
+		}));
+		assert.ok(large.height > 400, JSON.stringify({compact, large}));
+		assert.equal(large.size, 48);
+		assert.equal(large.columns, Math.max(1, Math.floor((large.width + 4) / 52)));
+		assert.equal(await list.locator('.sg-indicator').count(), 93);
+
+		await page.locator('.widget-body').evaluate(el => {
+			el.style.width = '250px';
+			el.style.height = '200px';
+		});
+		await page.evaluate(() => widget.onResize());
+		await list.locator('.sg-indicator').first().waitFor();
+		await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
+		await page.waitForFunction(() =>
+			document.querySelector('.sg-host-list-virtual [data-hostid="93"]') !== null);
+		await page.locator('.widget-body').evaluate(el => {
+			el.style.width = '700px';
+			el.style.height = '650px';
+		});
+	}
+});
+
+test('virtualized nested groups retain separate scroll windows and balanced cards', async () => {
+	const selectedHosts = Array.from({length: 186}, (_, index) => ({
+		id: String(index + 1), name: `host-${index + 1}`, severity: null,
+		tags: [{tag: 'site', value: index < 93 ? 'A' : 'B'}, {tag: 'rack', value: '1'}]
+	}));
+	await page.locator('.widget-body').evaluate(el => {
+		el.style.width = '1200px';
+		el.style.height = '700px';
+		el.style.overflowY = 'auto';
+	});
+	await render({tag_keys: 'site,rack', show_legend: false, size: 48}, selectedHosts);
+	const lists = page.locator('.sg-host-list-virtual');
+	await lists.nth(1).locator('.sg-indicator').first().waitFor();
+	assert.equal(await lists.count(), 2);
+	const heights = await lists.evaluateAll(elements => elements.map(el => el.clientHeight));
+	assert.ok(heights.every(height => height > 400), JSON.stringify(heights));
+	assert.ok(Math.abs(heights[0] - heights[1]) <= 1);
+	await lists.first().evaluate(el => { el.scrollTop = el.scrollHeight; });
+	await page.waitForFunction(() =>
+		document.querySelector('.sg-host-list-virtual [data-hostid="93"]') !== null);
+	assert.equal(await lists.nth(1).evaluate(el => el.scrollTop), 0);
+	assert.ok(await lists.nth(1).locator('[data-hostid="94"]').count());
+});
+
+test('virtualized lists shrink and grow without retaining their previous height', async () => {
+	const selectedHosts = Array.from({length: 186}, (_, index) => ({
+		id: String(index + 1), name: `host-${index + 1}`, severity: null,
+		tags: [{tag: 'site', value: index < 93 ? 'A' : 'B'}, {tag: 'rack', value: '1'}]
+	}));
+	await page.locator('.widget-body').evaluate(el => {
+		el.style.width = '1200px';
+		el.style.overflowY = 'auto';
+	});
+	const measure = async () => {
+		await page.waitForFunction(() => {
+			const lists = [...document.querySelectorAll('.sg-host-list-virtual')];
+			return lists.length > 0 && lists.every(el => el.style.getPropertyValue('--sg-virtual-height'));
+		});
+		return page.locator('.widget-body').evaluate(body => ({
+			client: body.clientHeight, scroll: body.scrollHeight,
+			lists: [...body.querySelectorAll('.sg-host-list-virtual')].map(el => ({
+				height: el.clientHeight,
+				group: el.closest('.sg-group')?.clientHeight ?? null
+			}))
+		}));
+	};
+	const setHeight = height => page.locator('.widget-body').evaluate((el, value) => {
+		el.style.height = `${value}px`;
+	}, height);
+
+	for (const [tagKeys, compact, hostsForCase] of [
+		['', false, selectedHosts.slice(0, 93)],
+		['site,rack', false, selectedHosts],
+		['site,rack', true, selectedHosts]
+	]) {
+		const options = {tag_keys: tagKeys, compact_view: compact, show_legend: false, size: 48};
+		await setHeight(420);
+		await render(options, hostsForCase);
+		const baseline = await measure();
+		assert.equal(baseline.lists.length, tagKeys && !compact ? 2 : 1);
+		assert.ok(baseline.scroll <= baseline.client + 1, JSON.stringify({tagKeys, compact, baseline}));
+		await setHeight(200);
+		await render(options, hostsForCase);
+		const smallBaseline = await measure();
+
+		await setHeight(700);
+		await page.evaluate(() => widget.onResize());
+		const tall = await measure();
+		await setHeight(420);
+		await page.evaluate(() => widget.onResize());
+		const short = await measure();
+		assert.ok(short.scroll <= short.client + 1, JSON.stringify({tagKeys, compact, tall, short}));
+		assert.ok(short.scroll <= baseline.scroll + 1, JSON.stringify({tagKeys, compact, baseline, short}));
+		for (let i = 0; i < short.lists.length; i++) {
+			assert.ok(short.lists[i].height < tall.lists[i].height, JSON.stringify({tagKeys, compact, tall, short}));
+			assert.ok(short.lists[i].height <= baseline.lists[i].height + 1);
+			if (!compact) {
+				assert.ok(short.lists[i].group < tall.lists[i].group);
+			}
+		}
+
+		await setHeight(200);
+		await page.evaluate(() => widget.onResize());
+		const small = await measure();
+		assert.ok(small.scroll <= smallBaseline.scroll + 1, JSON.stringify({tagKeys, compact, smallBaseline, small}));
+		const lists = page.locator('.sg-host-list-virtual');
+		for (let i = 0; i < small.lists.length; i++) {
+			assert.ok(small.lists[i].height <= smallBaseline.lists[i].height + 1);
+			const list = lists.nth(i);
+			await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
+			const lastHost = compact ? '186' : String((i + 1) * 93);
+			await list.locator(`[data-hostid="${lastHost}"]`).waitFor();
+		}
+		await setHeight(700);
+		await page.evaluate(() => widget.onResize());
+		const grown = await measure();
+		for (let i = 0; i < grown.lists.length; i++) {
+			assert.ok(grown.lists[i].height > short.lists[i].height);
+			assert.ok(Math.abs(grown.lists[i].height - tall.lists[i].height) <= 1);
+		}
+	}
+});
+
 test('trigger grid links cards and indicators to triggers and publishes associated hosts', async () => {
 	await page.addScriptTag({path: path.join(triggerModulePath, 'assets/js/status-grid-model.js')});
 	await page.addScriptTag({path: path.join(triggerModulePath, 'assets/js/class.widget.js')});
