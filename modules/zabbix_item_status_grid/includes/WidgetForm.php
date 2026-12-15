@@ -77,7 +77,7 @@ class WidgetForm extends CWidgetForm {
 			->addField((new CWidgetFieldCheckBox('interpolation', _('Color interpolation')))->setDefault(0))
 			->addField((new CWidgetFieldCheckBox('show_unspecified', _('Show items with missing tags')))->setDefault(0))
 			->addField((new CWidgetFieldCheckBox('duplicate_hosts', _('Show items in every matching tag value')))->setDefault(0))
-			->addField((new CWidgetFieldRadioButtonList('sort_order', _('Sort indicators'), [
+			->addField((new CWidgetFieldSelect('sort_order', _('Sort indicators'), [
 				self::SORT_STATUS => _('Status (highest first)'),
 				self::SORT_NAME_ASC => _('Item name (ascending)'),
 				self::SORT_NAME_DESC => _('Item name (descending)'),

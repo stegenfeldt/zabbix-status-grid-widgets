@@ -173,8 +173,10 @@ test('Item grid can hide items without recent data before applying the limit', {
 		const dialog = page.getByRole('dialog');
 		const checkbox = dialog.getByLabel('Hide items without recent data');
 		assert.equal(await checkbox.isChecked(), false);
-		assert.equal(await dialog.getByLabel('Status (highest first)').isChecked(), true);
-		await dialog.getByLabel('Item name (descending)').check();
+		const sortSelect = dialog.locator('z-select[name="sort_order"]');
+		assert.equal(await sortSelect.locator('input').inputValue(), '0');
+		await sortSelect.locator('button').click();
+		await sortSelect.locator('li[value="2"]').click();
 		assert.equal(await dialog.locator('[data-hintbox-contents*="even if they have related problems"]').count(), 1);
 		await checkbox.check();
 		const update = page.waitForResponse((response) =>
@@ -189,8 +191,9 @@ test('Item grid can hide items without recent data before applying the limit', {
 		assert.equal(fields.find((field) => field.name === 'sort_order').value, '2');
 		await page.getByRole('button', {name: 'Edit dashboard'}).click();
 		await widget.getByRole('button', {name: 'Edit widget settings'}).click();
-		assert.equal(await dialog.getByLabel('Item name (descending)').isChecked(), true);
-		await dialog.getByLabel('Value (descending)').check();
+		assert.equal(await sortSelect.locator('input').inputValue(), '2');
+		await sortSelect.locator('button').click();
+		await sortSelect.locator('li[value="4"]').click();
 		await dialog.getByRole('button', {name: 'Apply'}).click();
 		await page.getByRole('button', {name: 'Save changes'}).click();
 		await page.getByRole('button', {name: 'Edit dashboard'}).waitFor();
