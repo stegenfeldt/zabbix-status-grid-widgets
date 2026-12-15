@@ -14,6 +14,11 @@ Notable changes are recorded here. The format follows
   status-first remains the default.
 - Host selection and wildcard host-name filters in Trigger and Item grids.
 
+### Changed
+
+- Organize each grid's configuration into expandable sections and place Item
+  value thresholds beside the color mode. Existing saved settings are retained.
+
 ### Fixed
 
 - Expand group cards to fill the available widget height.

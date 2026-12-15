@@ -114,8 +114,8 @@ so existing dashboard configurations remain compatible.
   color. Hovering or focusing an indicator shows an offset status preview with
   the host name and top problem.
 - **Show legend** controls the severity legend (shown by default).
-  **Advanced configuration → OK color** defaults to `#9CCC65` and can be changed.
-- **Advanced configuration → Hover text** controls the preview label and
+  **Status and colors → OK color** defaults to `#9CCC65` and can be changed.
+- **Interaction and limits → Hover text** controls the preview label and
   defaults to `{HOST.NAME}`. It supports the host, interface and inventory
   macros available to the Top hosts text column, user macros and macro
   functions (for example `{{HOST.NAME}.regsub("^(.*)$", "\1")}`). Item
